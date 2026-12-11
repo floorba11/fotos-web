@@ -57,7 +57,8 @@ Voraussetzung: Portal (`~/unihockey`) und Immich (`~/fotos`) laufen auf dem Serv
    docker compose pull && bash deploy.sh
    ```
    `deploy.sh` startet die Website und trägt die Domain beim Caddy des Portals ein (Zertifikat automatisch).
-7. Danach genügt ein Push auf `main`: Tests laufen, das Image wird gebaut und auf dem Server gestartet.
+7. Danach genügt ein Push auf `main`: Tests laufen, das Image wird gebaut und auf dem Server gestartet. Bei Pull Requests
+   laufen dieselben Tests schon vorher (*Prüfen*), deployt wird dabei nichts.
 
 ## Entwickeln
 

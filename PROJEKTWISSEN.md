@@ -226,6 +226,7 @@ Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButt
 - **CI/CD** (`.github/workflows/deploy.yml`): Push auf `main` → Job `test` (`npm ci`, lint, typecheck, test) → Job
   `deploy` (Image bauen, nach ghcr.io mit Tags `latest` + SHA, GHA-Cache; per SSH Dateien kopieren, `docker login` mit
   dem kurzlebigen `GITHUB_TOKEN`, `docker compose pull`, `deploy.sh`, logout, `image prune`).
+  Pull Requests auf `main` → `.github/workflows/pruefen.yml` (lint, typecheck, test, Probe-Build), ohne Deploy.
 - Secrets in beiden Repos: `VM_HOST`, `VM_USER`, `VM_SSH_KEY` (dieselben wie beim Portal; Schlüssel als PEM oder base64).
 
 ### Entwickeln

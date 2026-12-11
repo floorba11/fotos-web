@@ -1,5 +1,6 @@
 import { countPhotoDownload, fileName } from "@/lib/download";
 import { getVisiblePhotoIds, immich, isUuid } from "@/lib/immich";
+import { countPhoto } from "@/lib/stats";
 
 const PATHS: Record<string, (id: string) => string> = {
   thumbnail: (id) => `/assets/${id}/thumbnail?size=thumbnail`,
@@ -29,7 +30,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string;
   if (params.get("download") === "1") {
     headers.set("Content-Disposition", `attachment; filename="${fileName(upstream, id)}"`);
     // Teilanfragen (Range) nicht doppelt zählen
-    if (size === "original" && !request.headers.get("range")) await countPhotoDownload(params.get("album"), id, request);
+    if (size === "original" && !request.headers.get("range")) {
+      countPhoto(id, request);
+      await countPhotoDownload(params.get("album"), id, request);
+    }
   }
   return new Response(upstream.body, { headers });
 }

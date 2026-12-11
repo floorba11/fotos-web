@@ -14,11 +14,44 @@ export type AlbumStats = {
   photos: number;
 };
 
-export type StatsData = { since: string; albums: Record<string, AlbumStats> };
+/** Zahlen pro Kalenderwoche (Schlüssel "2026-W50"), über alle Alben und Seiten */
+export type WeekStats = {
+  /** Albumaufrufe */
+  views: number;
+  /** ZIP-Downloads aller Art (Album, Athlet, Auswahl) */
+  zips: number;
+  /** Einzelfotos aller Art (Original, Insta, Story), auch von Athletenseiten */
+  photos: number;
+  /** Aufrufe von Athletenseiten */
+  athletes: number;
+};
+
+export type WeekKind = keyof WeekStats;
+
+export type StatsData = {
+  since: string;
+  albums: Record<string, AlbumStats>;
+  /** Downloads pro Foto (Original, Insta, Story), seit Dez. 2026 */
+  photoDownloads: Record<string, number>;
+  /** Aufrufe pro Athletenseite (Immich-Personen-ID), seit Dez. 2026 */
+  athleteViews: Record<string, number>;
+  weeks: Record<string, WeekStats>;
+};
 
 export type StatKind = keyof AlbumStats;
 
 const empty = (): AlbumStats => ({ views: 0, zips: 0, photos: 0 });
+const emptyWeek = (): WeekStats => ({ views: 0, zips: 0, photos: 0, athletes: 0 });
+
+/** ISO-Kalenderwoche, z.B. "2026-W50" (Woche beginnt am Montag; die Woche gehört zum Jahr ihres Donnerstags) */
+export function isoWeek(date: Date): string {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const year = d.getUTCFullYear();
+  const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
 
 /** Bekannte Bots, Crawler und Link-Vorschauen zählen nicht mit */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|curl|wget|python|headless|lighthouse|monitor/i;
@@ -38,8 +71,15 @@ export function createStatsStore(file: string, { flushMs = 10_000 } = {}) {
     if (data) return data;
     loading ??= readFile(file, "utf8")
       .then((raw) => {
+        // ältere Dateien kennen nur "albums": die neuen Zähler beginnen dann leer
         const parsed = JSON.parse(raw) as Partial<StatsData>;
-        return { since: parsed.since ?? new Date().toISOString(), albums: parsed.albums ?? {} };
+        return {
+          since: parsed.since ?? new Date().toISOString(),
+          albums: parsed.albums ?? {},
+          photoDownloads: parsed.photoDownloads ?? {},
+          athleteViews: parsed.athleteViews ?? {},
+          weeks: parsed.weeks ?? {},
+        };
       })
       .catch((err: NodeJS.ErrnoException) => {
         // Datei fehlt beim ersten Start: neu beginnen. Kaputte Datei: nicht überschreiben, sondern beiseitelegen.
@@ -47,7 +87,7 @@ export function createStatsStore(file: string, { flushMs = 10_000 } = {}) {
           console.error("Statistik-Datei unlesbar, beginne neu:", err.message);
           rename(file, `${file}.kaputt-${Date.now()}`).catch(() => {});
         }
-        return { since: new Date().toISOString(), albums: {} };
+        return { since: new Date().toISOString(), albums: {}, photoDownloads: {}, athleteViews: {}, weeks: {} };
       })
       .then((d) => (data = d));
     return loading;
@@ -73,19 +113,39 @@ export function createStatsStore(file: string, { flushMs = 10_000 } = {}) {
     return writing;
   }
 
+  function changed() {
+    dirty = true;
+    timer ??= setTimeout(() => void flush(), flushMs);
+  }
+
   return {
     async add(albumId: string, kind: StatKind): Promise<void> {
       const d = await load();
       (d.albums[albumId] ??= empty())[kind]++;
-      dirty = true;
-      timer ??= setTimeout(() => void flush(), flushMs);
+      changed();
+    },
+    /** Wochenzahl erhöhen (now nur für Tests) */
+    async week(kind: WeekKind, now = new Date()): Promise<void> {
+      const d = await load();
+      (d.weeks[isoWeek(now)] ??= emptyWeek())[kind]++;
+      changed();
+    },
+    async photo(photoId: string): Promise<void> {
+      const d = await load();
+      d.photoDownloads[photoId] = (d.photoDownloads[photoId] ?? 0) + 1;
+      changed();
+    },
+    async athlete(personId: string): Promise<void> {
+      const d = await load();
+      d.athleteViews[personId] = (d.athleteViews[personId] ?? 0) + 1;
+      changed();
     },
     async get(albumId: string): Promise<AlbumStats> {
       return { ...((await load()).albums[albumId] ?? empty()) };
     },
     async all(): Promise<StatsData> {
       const d = await load();
-      return { since: d.since, albums: structuredClone(d.albums) };
+      return structuredClone(d);
     },
     flush,
     /** Nur für das Prozessende: schreibt sofort und blockierend */
@@ -119,4 +179,24 @@ if (!g.__fotosStatsExit) {
 export function count(albumId: string, kind: StatKind, request: Request): void {
   if (isBot(request.headers.get("user-agent"))) return;
   stats.add(albumId, kind).catch(() => {});
+}
+
+/** Wochenverlauf: Albumaufruf, ZIP (jede Art), Einzelfoto (jede Art), Athletenseite */
+export function countWeek(kind: WeekKind, request: Request): void {
+  if (isBot(request.headers.get("user-agent"))) return;
+  stats.week(kind).catch(() => {});
+}
+
+/** Download eines einzelnen Fotos (Original, Insta, Story), egal von welcher Seite; zählt auch für die Woche */
+export function countPhoto(photoId: string, request: Request): void {
+  if (isBot(request.headers.get("user-agent"))) return;
+  stats.photo(photoId).catch(() => {});
+  stats.week("photos").catch(() => {});
+}
+
+/** Aufruf einer Athletenseite; zählt auch für die Woche */
+export function countAthlete(personId: string, request: Request): void {
+  if (isBot(request.headers.get("user-agent"))) return;
+  stats.athlete(personId).catch(() => {});
+  stats.week("athletes").catch(() => {});
 }

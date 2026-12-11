@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { DownloadLink } from "@/components/DownloadLink";
 import { PlayerGallery } from "@/components/PlayerGallery";
 import { TogetherPicker } from "@/components/TogetherPicker";
-import { parseAlbumName, formatDateRange } from "@/lib/format";
+import { ViewBeacon } from "@/components/ViewBeacon";
+import { admin } from "@/lib/admin";
+import { albumInfo } from "@/lib/albumInfo";
+import { formatDateRange } from "@/lib/format";
 import { getGamePhotoAlbums, getPairPhotos, getPeople, getPerson, getPersonPhotos, isUuid } from "@/lib/immich";
 import { splitName } from "@/lib/name";
-import { parseAlbumTitle } from "@/lib/parseAlbumTitle";
 import { type Game, NO_SEASON } from "@/lib/playerFilter";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +28,11 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   if (!person) notFound();
   // ?mit=<id>: «Zusammen auf dem Foto», nur Fotos, auf denen beide erkannt sind
   const partner = typeof mit === "string" && isUuid(mit) && mit !== id ? await getPerson(mit) : null;
-  const [photos, albums, people] = await Promise.all([
+  const [photos, albums, people, settings] = await Promise.all([
     partner ? getPairPhotos(id, partner.id) : getPersonPhotos(id),
     getGamePhotoAlbums(),
     getPeople(),
+    admin.read(),
   ]);
   const { first, last } = splitName(person.name);
 
@@ -38,8 +41,8 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const tagged = photos.map((p) => {
     const album = albums.get(p.id);
     if (album && !games.has(album.id)) {
-      const { season, title } = parseAlbumName(album.name);
-      games.set(album.id, { id: album.id, season: season ?? NO_SEASON, title: parseAlbumTitle(title).cleanTitle || title, date: formatDateRange(album.start, album.end) });
+      const info = albumInfo(album.name, album.id, settings.albums[album.id]);
+      games.set(album.id, { id: album.id, season: info.season ?? NO_SEASON, title: info.cleanTitle || info.title, date: formatDateRange(album.start, album.end) });
     }
     return { id: p.id, name: p.name, width: p.width, height: p.height, albumId: album?.id ?? null };
   });
@@ -90,6 +93,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
       ) : (
         <p className="empty">{partner ? `Noch kein gemeinsames Foto von ${person.name} und ${partner.name}.` : `Für ${person.name} gibt es noch keine Fotos.`}</p>
       )}
+      <ViewBeacon athleteId={id} />
     </>
   );
 }

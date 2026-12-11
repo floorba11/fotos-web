@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkStatsAuth } from "../src/proxy";
-import { createStatsStore, isBot } from "../src/lib/stats";
+import { createStatsStore, isBot, isoWeek } from "../src/lib/stats";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const tmp = async () => join(await mkdtemp(join(tmpdir(), "stats-")), "sub", "stats.json");
@@ -39,6 +39,45 @@ describe("createStatsStore", () => {
     await writeFile(file, "{kaputt");
     const s = createStatsStore(file);
     expect(await s.get(A)).toEqual({ views: 0, zips: 0, photos: 0 });
+  });
+});
+
+describe("neue Zähler (Woche, Fotos, Athleten)", () => {
+  it("zählt pro Woche, pro Foto und pro Athletenseite und speichert sie", async () => {
+    const file = await tmp();
+    const s = createStatsStore(file);
+    const now = new Date("2026-12-11T20:00:00Z");
+    await s.week("views", now);
+    await s.week("views", now);
+    await s.week("zips", now);
+    await s.photo(A);
+    await s.photo(A);
+    await s.athlete("p1");
+    await s.flush();
+    const d = await createStatsStore(file).all();
+    expect(d.weeks["2026-W50"]).toEqual({ views: 2, zips: 1, photos: 0, athletes: 0 });
+    expect(d.photoDownloads[A]).toBe(2);
+    expect(d.athleteViews.p1).toBe(1);
+  });
+
+  it("liest alte Dateien ohne die neuen Zähler", async () => {
+    const file = await tmp();
+    const s0 = createStatsStore(file);
+    await s0.add(A, "views");
+    await s0.flush();
+    const old = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ since: old.since, albums: old.albums }));
+    const d = await createStatsStore(file).all();
+    expect(d.albums[A].views).toBe(1);
+    expect(d).toMatchObject({ photoDownloads: {}, athleteViews: {}, weeks: {} });
+  });
+
+  it("isoWeek: Montag bis Sonntag, Jahreswechsel nach ISO", () => {
+    expect(isoWeek(new Date("2026-12-07T00:00:00Z"))).toBe("2026-W50");
+    expect(isoWeek(new Date("2026-12-13T23:00:00Z"))).toBe("2026-W50");
+    expect(isoWeek(new Date("2026-12-14T00:00:00Z"))).toBe("2026-W51");
+    expect(isoWeek(new Date("2027-01-01T12:00:00Z"))).toBe("2026-W53");
+    expect(isoWeek(new Date("2025-12-29T12:00:00Z"))).toBe("2026-W01");
   });
 });
 

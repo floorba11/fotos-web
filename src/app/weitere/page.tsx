@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AlbumBrowser } from "@/components/AlbumBrowser";
-import { formatDateRange, isOtherAlbum, parseAlbumName } from "@/lib/format";
+import { albumCards } from "@/lib/cards";
+import { isOtherAlbum } from "@/lib/format";
 import { getAlbums } from "@/lib/immich";
 
 export const dynamic = "force-dynamic";
@@ -8,14 +9,7 @@ export const metadata: Metadata = { title: "Off-Court" };
 
 export default async function Other() {
   const albums = (await getAlbums()).filter((a) => isOtherAlbum(a.name));
-  const cards = albums.map((a) => ({
-    id: a.id,
-    ...parseAlbumName(a.name),
-    date: formatDateRange(a.start, a.end),
-    count: a.count,
-    coverId: a.coverId,
-    created: a.created,
-  }));
+  const cards = await albumCards(albums);
   return (
     <>
       <section className="hero small">

@@ -1,6 +1,7 @@
-import { parseAlbumName } from "@/lib/format";
+import { admin } from "@/lib/admin";
+import { albumInfo } from "@/lib/albumInfo";
 import { getAlbum, getAlbumPhotos, getVisiblePhotoIds, isUuid } from "@/lib/immich";
-import { count } from "@/lib/stats";
+import { count, countWeek } from "@/lib/stats";
 import { parseSelection, zipResponse } from "@/lib/zip";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,10 @@ export async function POST(request: Request) {
   const inAlbum = album ? new Set((await getAlbumPhotos(album.id).catch(() => [])).map((p) => p.id)) : null;
   const countAlbum = album && inAlbum && ids.every((id) => inAlbum.has(id)) ? album.id : null;
 
-  const label = album ? parseAlbumName(album.name).title : String(form?.get("name") ?? "").slice(0, 80) || "Fotos";
-  return zipResponse(ids, `${label}_Auswahl`, () => countAlbum && count(countAlbum, "zips", request));
+  const info = album ? albumInfo(album.name, album.id, (await admin.read()).albums[album.id]) : null;
+  const label = info ? info.cleanTitle || info.title : String(form?.get("name") ?? "").slice(0, 80) || "Fotos";
+  return zipResponse(ids, `${label}_Auswahl`, () => {
+    if (countAlbum) count(countAlbum, "zips", request);
+    countWeek("zips", request);
+  });
 }

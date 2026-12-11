@@ -1,3 +1,4 @@
+import { admin } from "./admin";
 import { isOtherAlbum } from "./format";
 import { compareByLastName } from "./name";
 
@@ -97,8 +98,8 @@ const toAlbum = (a: RawAlbum): Album => ({
   created: a.createdAt ?? null,
 });
 
-/** Alle sichtbaren Alben, neueste zuerst */
-export function getAlbums(): Promise<Album[]> {
+/** Alle Alben ausser "_"-Alben und leeren, neueste zuerst, auch die im Admin-Bereich ausgeblendeten (für den Admin-Bereich) */
+export function getAllAlbums(): Promise<Album[]> {
   return cached("albums", TTL, async () => {
     const raw = await json<RawAlbum[]>("/albums");
     return raw
@@ -106,6 +107,24 @@ export function getAlbums(): Promise<Album[]> {
       .filter((a) => a.count > 0 && !isHiddenAlbum(a.name))
       .sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""));
   });
+}
+
+/**
+ * Alle sichtbaren Alben, neueste zuerst. Berücksichtigt den Admin-Bereich: ausgeblendete Alben fehlen, eigenes
+ * Titelbild, ausgeblendete Fotos zählen nicht mit. Gilt sofort, ohne auf den Zwischenspeicher zu warten.
+ */
+export async function getAlbums(): Promise<Album[]> {
+  const [albums, settings] = await Promise.all([getAllAlbums(), admin.read()]);
+  const hiddenPerAlbum = new Map<string, number>();
+  for (const h of Object.values(settings.hiddenPhotos)) if (h.album) hiddenPerAlbum.set(h.album, (hiddenPerAlbum.get(h.album) ?? 0) + 1);
+  return albums
+    .filter((a) => !settings.albums[a.id]?.hidden)
+    .map((a) => {
+      const cover = settings.albums[a.id]?.cover;
+      const coverId = cover && !settings.hiddenPhotos[cover] ? cover : a.coverId && !settings.hiddenPhotos[a.coverId] ? a.coverId : null;
+      return { ...a, coverId, count: Math.max(0, a.count - (hiddenPerAlbum.get(a.id) ?? 0)) };
+    })
+    .filter((a) => a.count > 0);
 }
 
 export async function getAlbum(id: string): Promise<Album | null> {
@@ -148,8 +167,15 @@ async function searchPhotos(filter: Record<string, unknown>): Promise<Photo[]> {
   return out.sort((a, b) => a.takenAt.localeCompare(b.takenAt) || a.name.localeCompare(b.name));
 }
 
-export function getAlbumPhotos(id: string): Promise<Photo[]> {
+/** Alle Fotos eines Albums, auch die im Admin-Bereich ausgeblendeten (für den Admin-Bereich) */
+export function getAlbumPhotosRaw(id: string): Promise<Photo[]> {
   return cached(`album:${id}`, TTL, () => searchPhotos({ albumIds: [id] }));
+}
+
+/** Fotos eines Albums ohne die im Admin-Bereich ausgeblendeten, älteste zuerst */
+export async function getAlbumPhotos(id: string): Promise<Photo[]> {
+  const [photos, settings] = await Promise.all([getAlbumPhotosRaw(id), admin.read()]);
+  return photos.filter((p) => !settings.hiddenPhotos[p.id]);
 }
 
 /**
@@ -158,6 +184,19 @@ export function getAlbumPhotos(id: string): Promise<Photo[]> {
  */
 export function getVisiblePhotoIds(): Promise<Set<string>> {
   return cached("visible", TTL, async () => photoIds(await getAlbums()));
+}
+
+/** IDs aller Fotos ausser denen aus "_"-Alben, auch ausgeblendete: nur für die Vorschaubilder im Admin-Bereich */
+export function getAllPhotoIds(): Promise<Set<string>> {
+  return cached("visible:alle", TTL, async () => {
+    const albums = await getAllAlbums();
+    const ids = new Set<string>();
+    for (let i = 0; i < albums.length; i += 4) {
+      const batch = await Promise.all(albums.slice(i, i + 4).map((a) => getAlbumPhotosRaw(a.id)));
+      for (const photos of batch) for (const p of photos) ids.add(p.id);
+    }
+    return ids;
+  });
 }
 
 /**

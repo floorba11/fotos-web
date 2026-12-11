@@ -1,5 +1,6 @@
 /**
  * Optionale Zusatzdaten pro Spiel, von Hand gepflegt (z.B. das Endresultat).
+ * Einfacher und ohne Deploy: Resultat im Admin-Bereich (/statistik → Alben) eintragen; das hat Vorrang (lib/albumInfo.ts).
  * Schlüssel: Album-ID (UUID) ODER normalisierter Titel (siehe normalizeTitle, z.B. "ure-d1-vs-wolhusen").
  * Die ID hat Vorrang; der Titel-Schlüssel ist bequemer, bricht aber bei Umbenennung des Albums.
  * Eintrag ergänzen, speichern, deployen – Alben ohne Eintrag zeigen einfach kein Resultat.

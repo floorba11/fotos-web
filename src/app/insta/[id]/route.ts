@@ -2,6 +2,7 @@ import { countPhotoDownload, fileName } from "@/lib/download";
 import { getVisiblePhotoIds, immich, isUuid } from "@/lib/immich";
 import { isInstaFormat, renderInsta } from "@/lib/insta";
 import { createLimiter } from "@/lib/limit";
+import { countPhoto } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
     const upstream = await immich(`/assets/${id}/original`, { headers: { Accept: "*/*" } });
     if (!upstream.ok) return new Response("Nicht gefunden", { status: upstream.status === 404 ? 404 : 502 });
     const jpeg = await renderInsta(Buffer.from(await upstream.arrayBuffer()), format);
+    countPhoto(id, request);
     await countPhotoDownload(params.get("album"), id, request);
     const name = fileName(upstream, id).replace(/\.[^.]+$/, "");
     return new Response(new Uint8Array(jpeg), {

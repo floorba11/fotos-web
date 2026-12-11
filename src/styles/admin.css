@@ -1,0 +1,203 @@
+/* Admin-Bereich (/statistik/…, nur für Luc) */
+.adm-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0 0;
+}
+.adm-tab {
+  padding: 6px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.adm-tab:hover {
+  border-color: var(--border-accent);
+}
+.adm-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.adm-notice {
+  margin: 0 0 1rem;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #e7f3e9;
+  color: #1f5130;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.adm-error {
+  background: #f8e3e3;
+  color: #7a1f1f;
+}
+.adm-hint {
+  margin: 0 0 1rem;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+/* Formulare */
+.adm-form {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+  margin-bottom: 2rem;
+  padding: 18px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+.adm-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.adm-field {
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.adm-field input[type="text"],
+.adm-field input[type="url"],
+.adm-field select,
+.adm-field textarea {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+.adm-field input:focus-visible,
+.adm-field select:focus-visible,
+.adm-field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.adm-field small {
+  font-weight: 400;
+}
+.adm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.adm-actions .btn {
+  width: auto;
+}
+.adm-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.adm-danger {
+  color: #8a1f1f;
+}
+
+/* Fotoraster im Admin: Titelbild wählen, ausblenden */
+.adm-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 2rem;
+}
+.adm-photo {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.adm-photo img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+.adm-photo.is-hidden img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.adm-photo.is-cover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.adm-photo-tags {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.adm-photo-tags span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.adm-photo-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+}
+.adm-photo-btns .adm-link-btn {
+  font-size: 0.78rem;
+}
+
+/* Vorschau der Badges in der Albenliste */
+.adm-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.st-tag-off {
+  background: #f1d6d6;
+  color: #7a1f1f;
+}
+.adm-score {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

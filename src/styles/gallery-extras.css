@@ -10,21 +10,6 @@
   color: var(--text-secondary);
   font-size: 0.85rem;
 }
-.btn-ghost {
-  padding: 7px 16px;
-  border: 1px solid var(--border-accent);
-  border-radius: 999px;
-  background: var(--bg-surface);
-  color: var(--accent);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.btn-ghost:hover {
-  background: var(--accent-soft);
-}
 
 .tile {
   position: relative;

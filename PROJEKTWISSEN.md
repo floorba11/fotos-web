@@ -151,8 +151,8 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 
 | Pfad | Datei | Inhalt |
 |---|---|---|
-| `/` | `app/page.tsx` | Hero mit zufälligem Titelbild (Immich-Favorit im Querformat aus Spielalben, sonst Cover des neuesten Spiels), Slogan „Vollgas auf dem Feld. Für immer im Kasten.", schwebende Suche, Match-Poster nach Saison |
-| `/album/[id]` | `app/album/[id]/page.tsx` | Kopf mit Saison, Wettbewerbs-Badge, Titel (`MatchTitle`), Datum, Anzahl, Ort; ZIP-Button; „Highlights" (Immich-Favoriten dieses Albums, nur wenn es nicht alle sind); Filterleiste „In diesem Spiel markiert" (Gesichter); Galerie |
+| `/` | `app/page.tsx` | Hero mit Titelbild (im Admin-Bereich fest gewählt, sonst zufälliger Immich-Favorit im Querformat aus Spielalben, sonst Cover des neuesten Spiels), Slogan „Vollgas auf dem Feld. Für immer im Kasten.", schwebende Suche, Match-Poster nach Saison (Titel, Badges, Resultat aus dem Admin-Bereich, `lib/cards.ts`) |
+| `/album/[id]` | `app/album/[id]/page.tsx` | Kopf mit Saison, Badges, Titel (`MatchTitle`), „Endstand“, Datum, Anzahl, Ort (alles mit den Änderungen aus dem Admin-Bereich, `lib/albumInfo.ts`); Link-Knopf (z.B. Matchbericht) und ZIP-Button; „Highlights" (Immich-Favoriten dieses Albums, nur wenn es nicht alle sind); Filterleiste „In diesem Spiel markiert" (Gesichter); Galerie |
 | `/spieler` | `app/spieler/page.tsx` | „Athleten-Roster – Finde dich.": alle benannten, nicht ausgeblendeten Personen nach Nachname sortiert, Namenssuche |
 | `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Action-Shots", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
 | `/best-of` | `app/best-of/page.tsx` | Alle Favoriten aus Spielalben nach Saison, neueste zuerst (`getHighlights`); verlinkt im Titelbild der Startseite („Best of ansehen →") |
@@ -164,8 +164,14 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/zip/auswahl` | Route Handler (POST) | Auswahl-ZIP aus „Fotos auswählen": Formularfeld `ids` (kommagetrennt, max. 500, nur sichtbare Fotos), optional `album` (zählt als ZIP des Albums, wenn alle Fotos darin liegen) |
 | `/insta/[id]` | Route Handler | `?format=post` (1080×1350) oder `story` (1080×1920): ganzes Foto auf unscharfem Hintergrund mit floorba11-Credit (`lib/insta.ts`, sharp; Schrift `fonts-dejavu-core` im Docker-Image). Max. 2 gleichzeitig. Mit `?album=` zählt es als Einzelfoto-Download |
 | `/robots.txt` | `app/robots.ts` | `Allow: /` (damit Google das noindex sieht) |
-| `/statistik` | `app/statistik/page.tsx` | **Nur für Luc** (Passwort `STATS_PASSWORD`, Schutz in `src/proxy.ts`, ohne Passwort 404): Aufrufe, ZIP-Downloads und Einzelfoto-Downloads pro Album (sortierbar); Foto-Übersicht (Anzahl, Kameras, Objektive, Kamera+Objektiv, Orte aus EXIF via `getAlbumExif`/`photoStats.ts`, Ort sonst Spielort aus Albumname); Auswertung nach Tags |
+| `/statistik` | `app/statistik/page.tsx` | **Nur für Luc** (Passwort `STATS_PASSWORD`, Schutz in `src/proxy.ts` für alles unter `/statistik`, ohne Passwort 404): Aufrufe, ZIP-Downloads und Einzelfoto-Downloads pro Album (sortierbar); Verlauf pro Woche; meistgeladene Fotos; Aufrufe der Athletenseiten; Foto-Übersicht (Anzahl, Kameras, Objektive, Kamera+Objektiv, Orte aus EXIF via `getAlbumExif`/`photoStats.ts`, Ort sonst Spielort aus Albumname); Auswertung nach Tags. Reiter oben (`AdminNav`): Statistik · Alben · Startseite · Werkzeuge |
+| `/statistik/alben` | `app/statistik/alben/page.tsx` | Admin: Liste aller Alben (auch ausgeblendete) mit Resultat, Fotos, „Bearbeiten“ |
+| `/statistik/alben/[id]` | `app/statistik/alben/[id]/page.tsx` | Admin: Titel, Resultat, Ort, Wettbewerb-Badge, Heimrunde, Zusatz-Badge (z.B. DERBY), Link + Beschriftung, Album ausblenden; Fotos: als Titelbild, aufs Titelbild der Startseite, aus-/einblenden. Formulare posten an `…/speichern` und `…/fotos` |
+| `/statistik/startseite` | `app/statistik/startseite/page.tsx` | Admin: Hinweis-Banner (Text, an/aus) und festes Titelbild der Startseite |
+| `/statistik/werkzeuge` | `app/statistik/werkzeuge/page.tsx` | Admin: „Neu laden“ (Zwischenspeicher leeren), ausgeblendete Fotos wieder einblenden, Sicherung herunterladen (`…/sicherung`, `…/statistik-datei`) und einspielen (`…/einspielen`) |
+| `/statistik/vorschau/[id]` | Route Handler | Admin: Vorschaubild, auch für ausgeblendete Fotos (nie aus `_`-Alben) |
 | `/api/stats/view` | Route Handler | Browser meldet einen Albumaufruf (`ViewBeacon`, einmal pro Tab via `sessionStorage`) |
+| `/api/stats/athlet` | Route Handler | dasselbe für Athletenseiten |
 
 Navigation: **Spiele** · **Athleten** (früher „Spieler"; URL bleibt `/spieler`) · **Off-Court**. „Best of" bewusst nicht in der
 Navigation (auf dem Handy zu eng), sondern als Link im Titelbild.
@@ -180,15 +186,19 @@ Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
 
 | Datei | Aufgabe |
 |---|---|
-| `immich.ts` | API-Zugriff (`x-api-key`), In-Memory-Cache (`cached`, 2 Min. TTL), `getAlbums`, `getAlbum`, `getAlbumPhotos`, `getVisiblePhotoIds`, `getGamePhotoAlbums` (Foto → Spielalbum), `getFavoriteIds`, `getHighlights`, `getHeroPhotoIds`/`pickHeroPhotoId`, `getPersonPhotos`, `getPairPhotos`, `getFaceBox`, `getPeople`, `getPerson`, `getAlbumPeople`; `isHiddenAlbum` (`_`), `isUuid`, `ImmichError` |
+| `immich.ts` | API-Zugriff (`x-api-key`), In-Memory-Cache (`cached`, 2 Min. TTL, `clearCache`), `getAlbums`/`getAlbumPhotos` (ohne im Admin-Bereich Ausgeblendetes), `getAllAlbums`/`getAlbumPhotosRaw`/`getAllPhotoIds` (mit, nur für den Admin-Bereich), `getAlbum`, `getVisiblePhotoIds`, `getGamePhotoAlbums` (Foto → Spielalbum), `getFavoriteIds`, `getHighlights`, `getHeroPhotoIds`/`pickHeroPhotoId`, `getPersonPhotos`, `getPairPhotos`, `getFaceBox`, `getPeople`, `getPerson`, `getAlbumPeople`; `isHiddenAlbum` (`_`), `isUuid`, `ImmichError` |
 | `format.ts` | `parseAlbumName` (Saison/Titel, `weitere` fällt weg), `isOtherAlbum`, `formatDate`/`formatDateRange` (de-CH, Europe/Zurich, „18.–19. Oktober 2026"), `groupBySeason` („Weitere" zuletzt) |
 | `parseAlbumTitle.ts` | Wettbewerb, Teams, Ort, Tippfehler (siehe Abschnitt 4) |
-| `matchMetadata.ts` | Von Hand gepflegte Resultate pro Spiel (`score`), Schlüssel Album-UUID oder normalisierter Titel (`ure-d1-vs-wolhusen`). Zurzeit leer |
+| `matchMetadata.ts` | Alter Weg für Resultate im Code (Schlüssel Album-UUID oder normalisierter Titel). Zurzeit leer; Resultate besser im Admin-Bereich eintragen (hat Vorrang) |
+| `admin.ts` | Einstellungen aus dem Admin-Bereich in `ADMIN_FILE` (Standard `/data/admin.json`, gleiches Volume wie die Statistik): pro Album `title`, `score`, `location`, `competition`, `home`, `extra`, `link`, `linkLabel`, `cover`, `hidden`; ausgeblendete Fotos; Startseite (`heroId`, `banner`, `bannerOn`). Speichert sofort und atomar; kaputte Datei wird beiseitegelegt. `sameOrigin` (Schutz gegen fremde Formulare) |
+| `albumInfo.ts` | `albumInfo(name, id, edit)`: Albumname + Änderungen aus dem Admin-Bereich → Titel, Badges, Resultat, Link. Überall verwenden, wo ein Spieltitel erscheint |
+| `cards.ts` | Match-Poster-Daten für `AlbumBrowser` (Startseite, Off-Court) |
+| `adminRoutes.ts` | Helfer für die Formular-Routen: `adminForm` (prüft Herkunft), `backTo` (303 mit `?ok=`), `refresh` |
 | `portraits.ts` | Kaderporträts: Dateien `Vorname Nachname.jpg` im privaten Ordner `_Portraits` der Storage Box (Container: `/portraits`, `PORTRAITS_DIR`), dahinter der Startbestand `public/portraits` (von uh-regio-entlebuch.ch). Mehrere Namen: `Leandra Fischer = Leli Fischer.jpg`. Zuordnung über Namens-Token (Umlaute → ae/oe/ue, Reihenfolge egal, eindeutig, min. 2 Teile); Zuschnitt mit sharp |
 | `face.ts` | `faceCrop` (quadratisch, ~2,6 × Gesicht, leicht nach unten), `newestFace` (sucht in den 5 neusten Fotos, Cache 10 Min.) |
 | `limit.ts` | `createLimiter`, `guardStream` (gibt den ZIP-Slot bei Ende/Abbruch/Fehler frei) |
 | `name.ts` | `splitName` → Vorname(n) / Nachname (kleingeschriebene Zusätze wie von/van/de/di gehören zum Nachnamen: „Yannik von Gunten“ → „von Gunten“); `compareByLastName` sortiert nach Nachname, dann Vorname |
-| `stats.ts` | Zähler pro Album (`views`, `zips`, `photos`) in `STATS_FILE` (Standard `/data/stats.json`, Docker-Volume `stats`). Nur Zahlen, keine IPs/Cookies; Bots (User-Agent) zählen nicht. Schreibt alle 10 s und beim Beenden (atomar über `.tmp`) |
+| `stats.ts` | Zähler pro Album (`views`, `zips`, `photos`), pro Foto (`photoDownloads`), pro Athletenseite (`athleteViews`) und pro Kalenderwoche (`weeks`, Schlüssel `2026-W50`) in `STATS_FILE` (Standard `/data/stats.json`, Docker-Volume `stats`). Nur Zahlen, keine IPs/Cookies; Bots (User-Agent) zählen nicht. Schreibt alle 10 s und beim Beenden (atomar über `.tmp`). Neue Download-Wege: `count`/`countPhoto`/`countWeek` aufrufen |
 | `toast.ts` | Mini-Toast-Eventsystem (`fotos:toast`), `copyText` mit Fallback |
 | `zip.ts` | `zipResponse` (gemeinsamer ZIP-Download mit Limit), `parseSelection` (Auswahl-IDs prüfen) |
 | `download.ts` | `fileName` (Dateiname aus Immich-Header), `countPhotoDownload` (zählt nur, wenn das Foto im Album liegt) |
@@ -203,7 +213,8 @@ Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
 „N SHOTS"), `AlbumGallery` (Personenfilter), `Gallery` (Blocksatz-Raster nach Seitenverhältnis, Lightbox mit Pfeiltasten,
 Esc, Wischen, Vorladen der Nachbarn, Original-Download), `PlayerBrowser`/`PlayerRoster` (Porträtkarten), `MatchTitle`,
 `NavLink`, `Logo` (Blenden-Symbol + „floorba11 / Luc Maradan · Fotografie"), `FairplayBanner` („Fotos gratis, Credit
-Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButton`, `Toaster`, `DownloadLink`.
+Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButton`, `Toaster`, `DownloadLink`, `ViewBeacon`
+(meldet Album- oder Athletenaufruf), `AdminNav` (Reiter im Admin-Bereich, Stil in `styles/admin.css`).
 
 ### Design
 
@@ -221,6 +232,8 @@ Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButt
    `weitere`).
 4. Personen ohne Namen oder in Immich ausgeblendet erscheinen nicht.
 5. Videos werden nicht angezeigt (nur `type === "IMAGE"`).
+6. Im Admin-Bereich ausgeblendete Alben und Fotos fehlen überall: Listen, Galerien, ZIPs, `/img/…`, Spielerseiten, Best of,
+   Titelbilder. Sie bleiben in Immich unverändert; einblenden unter `/statistik/alben/<id>` oder `/statistik/werkzeuge`.
 
 ### Immich-API-Hinweise
 
@@ -234,8 +247,10 @@ Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButt
 
 - `docker-compose.yml`: Dienst `fotos-web`, Container `fotos_web` (bewusst nicht `web`, Namenskonflikt im Netzwerk),
   Image `ghcr.io/floorba11/fotos-web:latest`, 256 MB RAM, Netzwerk `web`.
-- `.env` (`~/fotos-web/.env`): `DOMAIN`, `IMMICH_API_KEY`, `CONTACT_EMAIL` (optional), `STATS_PASSWORD` (optional, für `/statistik`).
-- Volume `fotos-web_stats` → `/data`: Statistik-Zähler, bleiben bei Deploys erhalten.
+- `.env` (`~/fotos-web/.env`): `DOMAIN`, `IMMICH_API_KEY`, `CONTACT_EMAIL` (optional), `STATS_PASSWORD` (optional, für `/statistik`
+  und den Admin-Bereich; leer = beides abgeschaltet).
+- Volume `fotos-web_stats` → `/data`: Statistik-Zähler (`stats.json`) und Admin-Einstellungen (`admin.json`), bleiben bei
+  Deploys erhalten. Sicherung der Admin-Einstellungen: `/statistik/werkzeuge`.
 - `deploy.sh`: startet, schreibt `fotos-web.caddy` (zstd/gzip, HSTS, `flush_interval -1` für ZIP-Streaming), Caddy-Reload.
 - `Dockerfile`: zweistufig, `node:24-bookworm-slim`, Standalone-Output, läuft als `node` auf Port 3000.
 - **CI/CD** (`.github/workflows/deploy.yml`): Push auf `main` → Job `test` (`npm ci`, lint, typecheck, test) → Job
@@ -251,7 +266,8 @@ IMMICH_URL=https://immich.<domain> IMMICH_API_KEY=… npm run dev
 npm run lint && npm run typecheck && npm test
 ```
 
-Tests in `tests/`: `face`, `format`, `immich`, `limit`, `name`, `parseAlbumTitle`, `portraits`, `stats`, `toast`.
+Tests in `tests/`: `admin`, `albumInfo`, `face`, `format`, `immich`, `insta`, `lastVisit`, `limit`, `name`, `parseAlbumTitle`,
+`photoLinks`, `playerFilter`, `portraits`, `stats`, `toast`, `zip` u.a.
 
 ---
 
@@ -264,8 +280,8 @@ Tests in `tests/`: `face`, `format`, `immich`, `limit`, `name`, `parseAlbumTitle
 4. Website zeigt es nach spätestens 2 Minuten Cache.
 5. Einmalig pro neuer Person in Immich unter *Personen* den Namen eintragen; danach ordnet Immich selbst zu.
    Neues Kaderporträt? → Datei `Vorname Nachname.jpg` in den Ordner `_Portraits` der Storage Box legen (beliebige Grösse, wird zugeschnitten); nach spätestens 30 s aktiv, ohne Deploy.
-6. Optional Resultat in `src/lib/matchMetadata.ts` eintragen und deployen. Lieblingsbilder in Immich mit Herz markieren
-   → Kandidaten für das Titelbild.
+6. Optional im Admin-Bereich (`/statistik` → Alben) Resultat, Titel, Badges oder Link zum Matchbericht eintragen (sofort
+   sichtbar, ohne Deploy). Lieblingsbilder in Immich mit Herz markieren → Highlights, Best of und Kandidaten für das Titelbild.
 
 ---
 
@@ -291,6 +307,8 @@ Tests in `tests/`: `face`, `format`, `immich`, `limit`, `name`, `parseAlbumTitle
 6. HSTS (#6); Cloudflare-Proxy-Doku (#7)
 7. Dark-Arena-Design mit Hero aus Favoriten (#8); Gameday-Redesign „Maroon Mood": Match-Poster, Roster, Fairplay (#9)
 8. Spiele im Fokus, „Spieler" → „Athleten" (#10); Hero klar mit schwebender Suche (#11); Download-Popup entfernt (#12)
+9. Doku + Porträts aus `_Portraits` (#13); noindex statt robots-Sperre (#14); Statistik (#15, #16); Sortierung nach Nachname (#17)
+10. Teilen, Insta-Formate, Auswahl-ZIP, Highlights, Best of, Athleten-Filter, «Zusammen», «Neu», Admin-Bereich (#18)
 
 **fotos-server**
 1. Immich-Stack, album-sync (pro Ordner ein Album)
@@ -306,12 +324,15 @@ Tests in `tests/`: `face`, `format`, `immich`, `limit`, `name`, `parseAlbumTitle
   stammen (Spieler-ZIPs zählen nicht).
 - **Einzelfotos**: Original-, Insta- oder Story-Download aus der Lightbox einer Albumseite (`?album=<id>`, nur wenn das Foto im Album liegt).
   Downloads von Spielerseiten zählen keinem Album.
-- Zählung begann mit dem Deploy dieser Funktion (Nov. 2026); frühere Zahlen gibt es nicht.
+- **Athletenseiten**: Aufrufe pro Person (wie bei Alben einmal pro Tab). **Meistgeladene Fotos**: Original-, Insta- und
+  Story-Downloads pro Foto, egal von welcher Seite. **Verlauf pro Woche**: dieselben Zähler pro Kalenderwoche.
+- Zählung begann mit dem Deploy dieser Funktion (Nov. 2026, die neuen Zähler Dez. 2026); frühere Zahlen gibt es nicht.
 
 ## 9. Offene Punkte / Ideen
 
 - Zugangsschutz (Passwort oder Link pro Spieler) – bewusst nicht gebaut (Luc, Dez. 2026: Seite bleibt offen).
-- `matchMetadata` ist leer; Resultate werden noch nicht gepflegt.
+- Resultate kommen von Hand über den Admin-Bereich (Luc, Dez. 2026). Eine automatische Anbindung an den Liveticker ist
+  nicht gebaut; das Portal deckt nur einen Teil der Ligen ab.
 - Umstellung der Immich-Suche auf den neuen `filter`, sobald `albumIds`/`personIds` entfallen.
 - Backup von `./library/backups` auf die Storage Box automatisieren – offen, klären ob eingerichtet.
 - Server vergrössern, falls `docker stats` dauerhaft Swap-Nutzung zeigt.

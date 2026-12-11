@@ -169,6 +169,19 @@ h3,
   font-weight: 700;
 }
 
+/* Hinweis-Banner aus dem Admin-Bereich, oben auf allen Seiten */
+.site-banner {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.site-banner .wrap {
+  padding-block: 9px;
+}
+
 /* Startbereich */
 .hero {
   padding: clamp(28px, 5vw, 48px) 0 4px;
@@ -628,6 +641,34 @@ h1 {
   border-color: var(--accent-hover);
 }
 
+/* zweitrangiger Knopf: hell mit Maroon-Rand */
+.btn-ghost {
+  display: inline-block;
+  padding: 7px 16px;
+  border: 1px solid var(--border-accent);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-ghost:hover {
+  background: var(--accent-soft);
+}
+
+/* Knöpfe rechts im Albumkopf (Link zum Spiel, ZIP) */
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 #spiele {
   scroll-margin-top: 72px;
 }
@@ -761,6 +802,12 @@ h1 {
   margin: 8px 0 0;
   color: var(--text-secondary);
   font-size: 0.88rem;
+}
+
+/* Resultat (aus dem Admin-Bereich) im Albumkopf */
+.meta-score {
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .head-badges {

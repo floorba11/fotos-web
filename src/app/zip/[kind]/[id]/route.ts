@@ -1,6 +1,7 @@
-import { parseAlbumName } from "@/lib/format";
+import { admin } from "@/lib/admin";
+import { albumInfo } from "@/lib/albumInfo";
 import { getAlbum, getAlbumPhotos, getPairPhotos, getPerson, getPersonPhotos, isUuid, type Photo } from "@/lib/immich";
-import { count } from "@/lib/stats";
+import { count, countWeek } from "@/lib/stats";
 import { zipResponse } from "@/lib/zip";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ kind: strin
   if (kind === "album") {
     const album = await getAlbum(id);
     if (!album) return new Response("Nicht gefunden", { status: 404 });
-    title = parseAlbumName(album.name).title;
+    const info = albumInfo(album.name, album.id, (await admin.read()).albums[album.id]);
+    title = info.cleanTitle || info.title;
     photos = await getAlbumPhotos(id);
   } else {
     const person = await getPerson(id);
@@ -30,6 +32,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ kind: strin
   return zipResponse(
     photos.map((p) => p.id),
     title,
-    () => kind === "album" && count(id, "zips", request),
+    () => {
+      // Album-ZIPs zählen fürs Album, alle ZIPs für den Wochenverlauf
+      if (kind === "album") count(id, "zips", request);
+      countWeek("zips", request);
+    },
   );
 }

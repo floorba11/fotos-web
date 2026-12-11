@@ -1,0 +1,158 @@
+/* Galerie: Auswahl für das Auswahl-ZIP und Knöpfe in der Grossansicht */
+.gal-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 10px;
+}
+.gal-hint {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.btn-ghost {
+  padding: 7px 16px;
+  border: 1px solid var(--border-accent);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-ghost:hover {
+  background: var(--accent-soft);
+}
+
+.tile {
+  position: relative;
+}
+.grid.selecting .tile {
+  cursor: pointer;
+}
+.grid.selecting .tile img {
+  transition: transform 0.15s, opacity 0.15s;
+}
+.tile.sel img {
+  transform: scale(0.92);
+  border-radius: 6px;
+}
+.tile-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(38 38 38 / 0.35);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+.tile.sel {
+  background: var(--accent-soft);
+}
+.tile.sel .tile-check {
+  border-color: var(--accent);
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
+
+/* Leiste unten, solange ausgewählt wird */
+.selbar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: -48px auto 24px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 999px;
+  background: var(--bg-dark);
+  color: var(--text-on-accent);
+  box-shadow: 0 10px 30px rgb(38 38 38 / 0.3);
+}
+.selbar-count {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.selbar-link {
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.selbar-link:hover {
+  opacity: 1;
+}
+.selbar .btn {
+  width: auto;
+  border-radius: 999px;
+}
+.selbar .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Grossansicht: Zähler und Knöpfe */
+.lb figcaption {
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-inline: 12px;
+}
+.lb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.lb .lb-act {
+  padding: 8px 14px;
+  border: 1px solid rgb(248 245 245 / 0.3);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-on-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.lb .lb-act:hover {
+  background: rgb(248 245 245 / 0.12);
+}
+.lb .lb-report {
+  border-color: transparent;
+  opacity: 0.7;
+}
+@media (max-width: 640px) {
+  .lb figure img {
+    max-height: calc(100dvh - 200px);
+  }
+  .lb .lb-act,
+  .lb figcaption a {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+  .selbar {
+    border-radius: 18px;
+    justify-content: center;
+  }
+}
+
+/* Highlights über dem Album */
+.highlights .grid {
+  --row: 180px;
+  padding-bottom: 8px;
+}

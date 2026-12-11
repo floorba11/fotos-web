@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AlbumBrowser } from "@/components/AlbumBrowser";
 import { formatDateRange, isOtherAlbum, parseAlbumName } from "@/lib/format";
 import { getAlbums, pickHeroPhotoId } from "@/lib/immich";
@@ -14,6 +15,7 @@ export default async function Home() {
     date: formatDateRange(a.start, a.end),
     count: a.count,
     coverId: a.coverId,
+    created: a.created,
   }));
   // Titelbild: zufälliger Favorit, sonst das Cover des neuesten Spiels
   const heroId = hero ?? cards.find((c) => c.coverId)?.coverId ?? null;
@@ -29,6 +31,12 @@ export default async function Home() {
           </>
         )}
         <div className="hero-in wrap">
+          {/* das Titelbild ist ein Favorit: dann gibt es auch eine Best-of-Seite */}
+          {hero && (
+            <Link href="/best-of" className="eyebrow hero-chip">
+              Best of ansehen →
+            </Link>
+          )}
           <h1>
             Vollgas auf dem Feld. <em>Für immer im Kasten.</em>
           </h1>

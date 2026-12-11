@@ -14,6 +14,7 @@ export default async function Other() {
     date: formatDateRange(a.start, a.end),
     count: a.count,
     coverId: a.coverId,
+    created: a.created,
   }));
   return (
     <>

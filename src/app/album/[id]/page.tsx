@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlbumGallery } from "@/components/AlbumGallery";
 import { DownloadLink } from "@/components/DownloadLink";
+import { Gallery } from "@/components/Gallery";
 import { MatchTitle } from "@/components/MatchTitle";
 import { ViewBeacon } from "@/components/ViewBeacon";
 import { formatDateRange, isOtherAlbum, parseAlbumName } from "@/lib/format";
-import { getAlbum, getAlbumPeople, getAlbumPhotos } from "@/lib/immich";
+import { getAlbum, getAlbumPeople, getAlbumPhotos, getFavoriteIds } from "@/lib/immich";
 import { parseAlbumTitle } from "@/lib/parseAlbumTitle";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +24,15 @@ export default async function AlbumPage({ params }: Props) {
   const album = await getAlbum(id);
   if (!album) notFound();
   const other = isOtherAlbum(album.name);
-  // markierte Spieler sind optional: fällt Immich aus, bleibt die Galerie trotzdem nutzbar
-  const [photos, people] = await Promise.all([getAlbumPhotos(id), other ? Promise.resolve([]) : getAlbumPeople(id).catch(() => [])]);
+  // markierte Spieler und Highlights sind optional: fällt Immich dabei aus, bleibt die Galerie trotzdem nutzbar
+  const [photos, people, favorites] = await Promise.all([
+    getAlbumPhotos(id),
+    other ? Promise.resolve([]) : getAlbumPeople(id).catch(() => []),
+    getFavoriteIds().catch(() => new Set<string>()),
+  ]);
+  // Highlights = deine Favoriten (Herz in Immich) aus diesem Album; nur wenn es nicht ohnehin alle sind
+  const highlights = photos.filter((p) => favorites.has(p.id));
+  const showHighlights = highlights.length > 0 && highlights.length < photos.length;
   const { season, title } = parseAlbumName(album.name);
   const parsed = parseAlbumTitle(title);
   const date = formatDateRange(album.start, album.end);
@@ -59,6 +67,16 @@ export default async function AlbumPage({ params }: Props) {
           Alle herunterladen (ZIP)
         </DownloadLink>
       </header>
+      {showHighlights && (
+        <section aria-labelledby="highlights" className="highlights">
+          <h2 id="highlights" className="section">
+            Highlights
+          </h2>
+          {/* dieselben Fotos stehen unten nochmals: Direktlinks öffnet die grosse Galerie */}
+          <Gallery photos={highlights} label={parsed.cleanTitle || title} albumId={id} deepLink={false} selectable={false} />
+        </section>
+      )}
+      {showHighlights && <h2 className="section">Alle Fotos</h2>}
       <AlbumGallery photos={photos} people={people} label={parsed.cleanTitle || title} albumId={id} />
       <ViewBeacon albumId={id} />
     </>

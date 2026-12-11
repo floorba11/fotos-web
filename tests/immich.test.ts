@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCache, getAlbumPeople, getAlbumPhotos, getHeroPhotoIds, getAlbums, getPeople, getPersonPhotos, isUuid } from "../src/lib/immich";
+import { clearCache, getAlbumPeople, getAlbumPhotos, getFavoriteIds, getHeroPhotoIds, getHighlights, getAlbums, getPairPhotos, getPeople, getPersonPhotos, isUuid } from "../src/lib/immich";
 
 const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 
@@ -84,6 +84,45 @@ describe("immich", () => {
       return ok({ assets: { items, nextPage: null } });
     });
     expect(await getHeroPhotoIds()).toEqual(["quer"]);
+  });
+
+  it("Highlights: Favoriten aus Spielalben mit Album, neueste zuerst; Off-Court nur auf der Albumseite", async () => {
+    const asset = (id: string, t: string) => ({ id, type: "IMAGE", originalFileName: `${id}.JPG`, width: 30, height: 20, fileCreatedAt: t });
+    const inAlbum: Record<string, ReturnType<typeof asset>[]> = {
+      spiel: [asset("alt", "2026-01-01T00:00:00Z"), asset("neu", "2026-02-01T00:00:00Z"), asset("normal", "2026-02-01T00:00:00Z")],
+      natur: [asset("berg", "2026-03-01T00:00:00Z")],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      if (String(input).endsWith("/albums")) {
+        return ok([
+          { id: "spiel", albumName: "Saison_26-27 – URE_D1_vs_X", albumThumbnailAssetId: null, assetCount: 3, startDate: "2026-02-01T00:00:00Z" },
+          { id: "natur", albumName: "weitere – Natur – Aletsch", albumThumbnailAssetId: null, assetCount: 1, startDate: "2026-03-01T00:00:00Z" },
+        ]);
+      }
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      const items = body.isFavorite ? [asset("alt", "2026-01-01T00:00:00Z"), asset("neu", "2026-02-01T00:00:00Z"), asset("berg", "2026-03-01T00:00:00Z"), asset("privat", "2026-03-01T00:00:00Z")] : inAlbum[body.albumIds[0]];
+      return ok({ assets: { items, nextPage: null } });
+    });
+    const highlights = await getHighlights();
+    expect(highlights.map((h) => [h.photo.id, h.album.id])).toEqual([
+      ["neu", "spiel"],
+      ["alt", "spiel"],
+    ]);
+    expect([...(await getFavoriteIds())].sort()).toEqual(["alt", "berg", "neu"]);
+  });
+});
+
+describe("getPairPhotos", () => {
+  it("nur Fotos, auf denen beide sind, neueste zuerst", async () => {
+    const asset = (id: string, t: string) => ({ id, type: "IMAGE", originalFileName: `${id}.JPG`, width: 30, height: 20, fileCreatedAt: t });
+    const all = { a: asset("a", "2026-01-01T00:00:00Z"), b: asset("b", "2026-02-01T00:00:00Z"), c: asset("c", "2026-03-01T00:00:00Z") };
+    const byPerson: Record<string, (typeof all)["a"][]> = { p1: [all.a, all.b, all.c], p2: [all.b, all.c] };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      if (String(input).endsWith("/albums")) return ok([{ id: "s", albumName: "URE D1 vs X", albumThumbnailAssetId: null, assetCount: 3 }]);
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      return ok({ assets: { items: body.personIds ? byPerson[body.personIds[0]] : Object.values(all), nextPage: null } });
+    });
+    expect((await getPairPhotos("p1", "p2")).map((p) => p.id)).toEqual(["c", "b"]);
   });
 });
 

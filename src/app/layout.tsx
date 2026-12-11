@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
+import { ContactProvider } from "@/components/Contact";
 import { FairplayBanner } from "@/components/FairplayBanner";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
@@ -51,7 +52,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
           </div>
         </header>
-        <main className="wrap">{children}</main>
+        <main className="wrap">
+          <ContactProvider contact={contact || null}>{children}</ContactProvider>
+        </main>
         <footer className="foot">
           <div className="wrap">
             <FairplayBanner />

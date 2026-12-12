@@ -145,6 +145,9 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 - Header `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` auf allen Pfaden (auch Bilder, ZIPs) und `<meta robots>`.
   `robots.txt` erlaubt das Abrufen absichtlich: bei `Disallow: /` sähe Google das noindex nie und könnte verlinkte
   Adressen trotzdem als Treffer zeigen. Bereits indexierte Seiten: Google Search Console → Entfernen.
+- Weitere Header auf allen Pfaden (`next.config.ts`, geprüft in `tests/headers.test.ts`): `Referrer-Policy: same-origin`
+  (fremde Seiten sehen nicht, von welcher Adresse ein Klick kam), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`.
+  HSTS setzt Caddy (`deploy.sh`).
 - Schrift: Barlow Condensed (Google Fonts, `--font-display`) für Schlagzeilen, sonst System/Inter.
 
 ### Seiten und Routen

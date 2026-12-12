@@ -4,7 +4,14 @@ import { count } from "./stats";
 /** Dateiname aus dem Header von Immich, sonst Ersatzname (nur harmlose Zeichen) */
 export function fileName(upstream: Response, id: string): string {
   const raw = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(upstream.headers.get("content-disposition") ?? "")?.[1];
-  const name = raw ? decodeURIComponent(raw) : `foto-${id.slice(0, 8)}.jpg`;
+  let name = `foto-${id.slice(0, 8)}.jpg`;
+  if (raw) {
+    try {
+      name = decodeURIComponent(raw);
+    } catch {
+      name = raw; // z.B. "100%.jpg": kein gültiges %-Zeichen, dann den Namen so nehmen, wie er kommt
+    }
+  }
   return name.replace(/[^\w.\- ()]/g, "_");
 }
 

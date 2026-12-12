@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fileSlug, MAX_SELECTION, PHOTO_PARAM, photoLink, reportMailto } from "@/lib/photoLinks";
-import { copyText, showToast } from "@/lib/toast";
+import { MAX_SELECTION, PHOTO_PARAM, photoLink, reportMailto } from "@/lib/photoLinks";
+import { showToast } from "@/lib/toast";
 import { useContact } from "./Contact";
 import { DownloadLink } from "./DownloadLink";
 import "@/styles/gallery-extras.css";
@@ -32,7 +32,6 @@ export function Gallery({
   const [touchX, setTouchX] = useState<number | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const shareFile = useRef<{ id: string; file: File } | null>(null);
   const zipForm = useRef<HTMLFormElement>(null);
   const contact = useContact();
 
@@ -51,7 +50,7 @@ export function Gallery({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Adresse mitführen, damit Teilen und Neuladen zum offenen Foto passen. Den Parameter entfernt nur die Galerie,
+  // Adresse mitführen, damit Link und Neuladen zum offenen Foto passen. Den Parameter entfernt nur die Galerie,
   // die ihn gesetzt hat: auf einer Seite mit mehreren Galerien löscht sonst die erste den Direktlink der zweiten.
   const ownsParam = useRef(false);
   useEffect(() => {
@@ -77,38 +76,6 @@ export function Gallery({
       document.body.style.overflow = "";
     };
   }, [open, photos, step]);
-
-  // Fürs Teilen das angezeigte Bild schon als Datei bereithalten (kommt aus dem Browser-Cache). Das Teilen-Menü
-  // muss direkt im Klick aufgehen; ein Download erst beim Klick wäre dafür auf dem iPhone zu spät.
-  useEffect(() => {
-    if (!current || typeof navigator.canShare !== "function") return;
-    let cancelled = false;
-    fetch(`/img/${current.id}/preview`)
-      .then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((blob) => {
-        if (cancelled) return;
-        const file = new File([blob], `${fileSlug(label ?? "foto")}_${current.id.slice(0, 8)}.jpg`, { type: blob.type || "image/jpeg" });
-        shareFile.current = navigator.canShare({ files: [file] }) ? { id: current.id, file } : null;
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [current, label]);
-
-  async function share(photo: GalleryPhoto) {
-    const link = photoLink(window.location.href, photo.id);
-    const title = label ?? "Foto";
-    const ready = shareFile.current?.id === photo.id ? shareFile.current.file : null;
-    try {
-      if (ready) return await navigator.share({ files: [ready], title });
-      if (typeof navigator.share === "function") return await navigator.share({ url: link, title });
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return; // Teilen-Menü geschlossen
-    }
-    if (await copyText(link)) showToast({ message: "Link zum Foto kopiert." });
-    else showToast({ message: "Link zum Foto:", copy: { label: "Kopieren", text: link } });
-  }
 
   function toggle(id: string) {
     setSelected((cur) => {
@@ -241,15 +208,6 @@ export function Gallery({
                 <DownloadLink href={`/img/${current.id}/original?download=1${albumQuery}`} download>
                   Original herunterladen
                 </DownloadLink>
-                <button type="button" className="lb-act" onClick={() => void share(current)}>
-                  Teilen
-                </button>
-                <a className="lb-act" href={`/insta/${current.id}?format=post${albumQuery}`} download title="Instagram-Beitrag, 1080 × 1350">
-                  Insta 4:5
-                </a>
-                <a className="lb-act" href={`/insta/${current.id}?format=story${albumQuery}`} download title="Instagram-Story, 1080 × 1920">
-                  Story 9:16
-                </a>
                 {contact && (
                   <a className="lb-act lb-report" href={reportMailto(contact, `${alt(open!)}`, photoLink(window.location.href, current.id))}>
                     Melden

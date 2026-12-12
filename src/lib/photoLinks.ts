@@ -1,4 +1,4 @@
-// Links rund um ein einzelnes Foto: Direktlink zum Teilen und Mail für «Foto melden».
+// Links rund um ein einzelnes Foto: Direktlink (?foto=) und Mail für «Foto melden».
 
 /** So viele Fotos passen höchstens in ein Auswahl-ZIP */
 export const MAX_SELECTION = 500;

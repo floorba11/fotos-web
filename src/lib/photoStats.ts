@@ -72,7 +72,8 @@ function tally(map: Map<string, number>, last?: string): Tally[] {
 
 const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 
-export function buildOverview(albums: { name: string; photos: PhotoExif[] }[]): PhotoOverview {
+/** location: Spielort aus dem Admin-Bereich; fehlt er (undefined), gilt der Ort aus dem Albumnamen */
+export function buildOverview(albums: { name: string; location?: string | null; photos: PhotoExif[] }[]): PhotoOverview {
   const seen = new Set<string>();
   const cameras = new Map<string, number>();
   const lenses = new Map<string, number>();
@@ -81,7 +82,7 @@ export function buildOverview(albums: { name: string; photos: PhotoExif[] }[]): 
   let withGps = 0;
 
   for (const album of albums) {
-    const spielort = parseAlbumTitle(parseAlbumName(album.name).title).location;
+    const spielort = album.location !== undefined ? album.location : parseAlbumTitle(parseAlbumName(album.name).title).location;
     for (const p of album.photos) {
       // ein Foto in mehreren Alben zählt nur einmal
       if (seen.has(p.id)) continue;

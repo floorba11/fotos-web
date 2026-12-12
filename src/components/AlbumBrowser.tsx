@@ -1,16 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { groupBySeason } from "@/lib/format";
-import { getMatchMeta } from "@/lib/matchMetadata";
-import { parseAlbumTitle } from "@/lib/parseAlbumTitle";
+import { isNewSince, rememberVisit } from "@/lib/lastVisit";
+import type { AlbumTag } from "@/lib/parseAlbumTitle";
 
-export type AlbumCard = { id: string; season: string | null; title: string; date: string; count: number; coverId: string | null };
+export type AlbumCard = {
+  id: string;
+  season: string | null;
+  title: string;
+  date: string;
+  count: number;
+  coverId: string | null;
+  /** wann das Album angelegt wurde, für «Neu» */
+  created?: string | null;
+  /** Spiel: Badges, Teams, Resultat (schon mit den Änderungen aus dem Admin-Bereich); null bei Off-Court */
+  match?: { tags: AlbumTag[]; homeTeam: string; awayTeam: string | null; isHighlight: boolean; score: string | null } | null;
+};
 
 /** Albenliste als Match-Poster mit Suche; für "Off-Court" ohne Wettbewerbe, mit eigenem Link (base) */
 export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; base?: string }) {
   const [q, setQ] = useState("");
+  // Zeitpunkt des letzten Besuchs, nur im Browser gespeichert; erst nach dem Laden bekannt
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage gibt es erst im Browser
+      setSince(rememberVisit({ local: localStorage, session: sessionStorage }));
+    } catch {
+      // ohne Speicher (z.B. gesperrt) gibt es einfach keine «Neu»-Markierung
+    }
+  }, []);
   const sport = base === "/album";
   const needle = q.trim().toLowerCase();
   const shown = needle ? cards.filter((c) => `${c.title} ${c.season ?? ""}`.toLowerCase().includes(needle)) : cards;
@@ -35,11 +56,12 @@ export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; b
           </h2>
           <div className="cards">
             {g.items.map((c, i) => {
-              const m = sport ? parseAlbumTitle(c.title) : null;
+              const m = sport ? c.match : null;
               // Highlight: Cup-Spiele und das neueste Spiel jeder Saison (Liste ist neueste zuerst)
               const hl = !!m && (m.isHighlight || i === 0);
-              const score = sport ? getMatchMeta(c.id, c.title)?.score : undefined;
-              const cleanTitle = m?.cleanTitle || c.title;
+              const score = m?.score;
+              const cleanTitle = c.title;
+              const isNew = isNewSince(c.created, since);
               return (
                 <Link key={c.id} href={`${base}/${c.id}`} className={hl ? "poster poster-hl" : "poster"}>
                   <div className="poster-img">
@@ -50,6 +72,7 @@ export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; b
                   </div>
                   <div className="poster-shade" />
                   <div className="poster-top">
+                    {isNew && <span className="badge badge-new">Neu</span>}
                     {m?.tags.map((t) => (
                       <span key={t.label} className={`badge badge-${t.kind === "cup" ? "cup" : t.kind === "home" ? "home" : "glass"}`}>
                         {t.label}

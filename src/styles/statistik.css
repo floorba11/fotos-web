@@ -183,6 +183,10 @@
   color: var(--text-secondary);
   margin: 0 0 1.5rem;
 }
+/* Hinweis direkt unter einer Tabelle */
+.st-scroll:has(+ .st-note) {
+  margin-bottom: 0.6rem;
+}
 .st-tag {
   display: inline-block;
   margin-left: 0.4rem;
@@ -206,4 +210,43 @@ td > .st-tag {
   .st-panels {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* Wochenverlauf und meistgeladene Fotos */
+.st-week-bar {
+  min-width: 140px;
+  width: 40%;
+}
+.st-week-bar .st-bar-track {
+  display: block;
+  height: 8px;
+}
+.st-top-photos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.st-top-photos a {
+  position: relative;
+  display: block;
+}
+.st-top-photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+.st-top-photos span {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgb(38 38 38 / 0.75);
+  color: var(--text-on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
 }

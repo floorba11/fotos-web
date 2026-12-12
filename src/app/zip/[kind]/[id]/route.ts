@@ -1,67 +1,41 @@
-import { parseAlbumName } from "@/lib/format";
-import { createLimiter, guardStream } from "@/lib/limit";
-import { getAlbum, getAlbumPhotos, getPerson, getPersonPhotos, immich, isUuid } from "@/lib/immich";
-import { count } from "@/lib/stats";
+import { admin } from "@/lib/admin";
+import { albumInfo } from "@/lib/albumInfo";
+import { getAlbum, getAlbumPhotos, getPairPhotos, getPerson, getPersonPhotos, isUuid, type Photo } from "@/lib/immich";
+import { count, countWeek } from "@/lib/stats";
+import { zipResponse } from "@/lib/zip";
 
 export const dynamic = "force-dynamic";
-
-// Ein ZIP-Download belastet den kleinen Server; mehr als ein paar gleichzeitige lehnen wir höflich ab.
-const limiter = createLimiter(3);
-
-const slug = (s: string) => s.replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "fotos";
 
 export async function GET(request: Request, ctx: { params: Promise<{ kind: string; id: string }> }) {
   const { kind, id } = await ctx.params;
   if (!isUuid(id) || (kind !== "album" && kind !== "spieler")) return new Response("Nicht gefunden", { status: 404 });
 
   let title: string;
-  let photos;
+  let photos: Photo[];
   if (kind === "album") {
     const album = await getAlbum(id);
     if (!album) return new Response("Nicht gefunden", { status: 404 });
-    title = parseAlbumName(album.name).title;
+    const info = albumInfo(album.name, album.id, (await admin.read()).albums[album.id]);
+    title = info.cleanTitle || info.title;
     photos = await getAlbumPhotos(id);
   } else {
     const person = await getPerson(id);
     if (!person) return new Response("Nicht gefunden", { status: 404 });
-    title = person.name;
-    photos = await getPersonPhotos(id);
-  }
-  if (!photos.length) return new Response("Keine Fotos", { status: 404 });
-
-  const release = limiter.acquire();
-  if (!release) {
-    return new Response("Gerade laden viele Leute herunter, bitte in einer Minute noch einmal versuchen.", {
-      status: 503,
-      headers: { "Retry-After": "60" },
-    });
+    // ?mit=<id>: nur die Fotos, auf denen beide sind
+    const mit = new URL(request.url).searchParams.get("mit");
+    const partner = mit && mit !== id ? await getPerson(mit) : null;
+    if (mit && !partner) return new Response("Nicht gefunden", { status: 404 });
+    title = partner ? `${person.name} und ${partner.name}` : person.name;
+    photos = partner ? await getPairPhotos(id, partner.id) : await getPersonPhotos(id);
   }
 
-  try {
-    // Eine einzige Archivdatei verlangen (Grenze 100 GB)
-    const info = await immich("/download/info", {
-      method: "POST",
-      body: JSON.stringify({ assetIds: photos.map((p) => p.id), archiveSize: 100 * 1024 ** 3 }),
-    });
-    if (!info.ok) throw new Error(`download/info ${info.status}`);
-    const archive = ((await info.json()) as { archives: { assetIds: string[] }[] }).archives[0];
-    const upstream = await immich("/download/archive", {
-      method: "POST",
-      body: JSON.stringify({ assetIds: archive.assetIds }),
-      headers: { Accept: "*/*" },
-    });
-    if (!upstream.ok || !upstream.body) throw new Error(`download/archive ${upstream.status}`);
-    if (kind === "album") count(id, "zips", request);
-
-    return new Response(guardStream(upstream.body, release), {
-      headers: {
-        "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${slug(title)}.zip"`,
-        "Cache-Control": "no-store",
-      },
-    });
-  } catch {
-    release();
-    return new Response("Download nicht möglich", { status: 502 });
-  }
+  return zipResponse(
+    photos.map((p) => p.id),
+    title,
+    () => {
+      // Album-ZIPs zählen fürs Album, alle ZIPs für den Wochenverlauf
+      if (kind === "album") count(id, "zips", request);
+      countWeek("zips", request);
+    },
+  );
 }

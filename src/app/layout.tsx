@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
+import { ContactProvider } from "@/components/Contact";
 import { FairplayBanner } from "@/components/FairplayBanner";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
 import { Toaster } from "@/components/Toaster";
+import { admin } from "@/lib/admin";
 import "./globals.css";
 
 // schmale Sport-Schrift für Schlagzeilen, Namen und Zahlen
@@ -32,8 +34,10 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const contact = process.env.CONTACT_EMAIL;
+  // Hinweis aus dem Admin-Bereich (Startseite → Hinweis-Banner); fehlt die Datei, gibt es einfach keinen
+  const { site } = await admin.read().catch(() => ({ site: { banner: undefined, bannerOn: false } }));
   return (
     <html lang="de" className={display.variable}>
       <body>
@@ -51,7 +55,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </nav>
           </div>
         </header>
-        <main className="wrap">{children}</main>
+        {site.bannerOn && site.banner && (
+          <div className="site-banner" role="note">
+            <div className="wrap">{site.banner}</div>
+          </div>
+        )}
+        <main className="wrap">
+          <ContactProvider contact={contact || null}>{children}</ContactProvider>
+        </main>
         <footer className="foot">
           <div className="wrap">
             <FairplayBanner />

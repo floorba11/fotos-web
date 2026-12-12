@@ -10,12 +10,36 @@ Besucher → Caddy (Portal, ~/unihockey) → fotos_web:3000 → Immich-API (immi
 
 - **Spiele** (`/`): Alben nach Saison gruppiert, mit Suche. Album = Ordner auf der Storage Box (macht `album-sync`).
 - **Album** (`/album/<id>`): Fotoraster, Grossansicht (Pfeiltasten, Wischen), Original- und ZIP-Download.
+  Deine Immich-Favoriten (Herz) stehen oben als **Highlights**. Alben, die seit dem letzten Besuch dazugekommen sind,
+  tragen auf der Startseite ein **«Neu»** (nur im Browser gemerkt, kein Cookie).
+- **Grossansicht**: **Teilen** (Handy: Teilen-Menü mit dem Bild, sonst Link kopieren), **Insta 4:5** und **Story 9:16**
+  (`/insta/<id>`: ganzes Foto auf unscharfem Hintergrund, mit floorba11-Credit) und **Melden** (Mail an `CONTACT_EMAIL`
+  mit dem Link zum Foto). `?foto=<id>` in der Adresse öffnet ein Foto direkt.
+- **Fotos auswählen**: in jeder Galerie Fotos antippen und nur diese als ZIP laden (`POST /zip/auswahl`, höchstens 500).
+- **Best of** (`/best-of`): alle Favoriten aus Spielalben, nach Saison. Link im Titelbild der Startseite.
 - **Spieler** (`/spieler`, `/spieler/<id>`): benannte Personen aus Immich, alle Fotos der Person (neueste zuerst), ZIP-Download.
-  Als Bild dient das Kaderporträt der Vereinsseite, sonst das Gesicht aus dem neusten Foto der Person.
+  Als Bild dient das Kaderporträt der Vereinsseite, sonst das Gesicht aus dem neusten Foto der Person. Filter nach
+  Saison und Spiel. **Zusammen auf dem Foto** (`?mit=<id>`): nur Fotos, auf denen beide erkannt sind, auch als ZIP.
 - **Weitere Fotos** (`/weitere`, `/weitere/<id>`): Fotos ohne Unihockey-Bezug (z.B. Natur) im Hauptordner `weitere` auf der
   Storage Box, z.B. `weitere/Natur/Aletsch` → Gruppe „Natur", Album „Aletsch". Mit Download, aber nicht bei den Spielen und
   nicht auf Spielerseiten.
 - Der API-Schlüssel bleibt auf dem Server. Der Browser spricht nur mit dieser Website, nie direkt mit Immich.
+
+## Statistik und Admin-Bereich (nur für dich)
+
+Unter `/statistik` (Passwort `STATS_PASSWORD` in `.env`; der Browser fragt nach Benutzername (egal) und Passwort; ohne
+Passwort gibt es die Seiten nicht). Oben vier Reiter:
+
+- **Statistik**: Aufrufe, ZIP- und Einzelfoto-Downloads pro Album, Verlauf pro Woche, meistgeladene Fotos, Aufrufe der
+  Athletenseiten, Kameras/Objektive/Orte. Nur Zahlen, keine Personendaten (`/data/stats.json`).
+- **Alben**: pro Album Titel, Resultat („Endstand 5:4 n.V."), Ort, Wettbewerb-Badge, Heimrunde, Zusatz-Badge (z.B. DERBY)
+  und ein Link (z.B. Matchbericht) ändern; Titelbild wählen; Album oder einzelne Fotos ausblenden (verschwinden überall,
+  auch aus ZIPs; in Immich bleibt alles unverändert). Gilt sofort, ohne Deploy.
+- **Startseite**: Hinweis-Banner (z.B. „Fotos vom Cupspiel folgen am Sonntag") und ein festes Titelbild statt Zufall.
+- **Werkzeuge**: „Neu laden" (neue Alben/Fotos sofort statt nach 2 Minuten), ausgeblendete Fotos wieder einblenden,
+  Sicherung der Einstellungen herunterladen und wieder einspielen.
+
+Die Einstellungen liegen in `/data/admin.json` im selben Docker-Volume wie die Statistik und bleiben bei Updates erhalten.
 
 ## Datenschutz (bitte lesen)
 
@@ -71,6 +95,9 @@ npm run lint && npm run typecheck && npm test
 | Datei | Zweck |
 |---|---|
 | `src/lib/immich.ts` | Immich-API (Alben, Fotos, Personen), kleiner Zwischenspeicher (2 Min.) |
+| `src/lib/admin.ts`, `src/lib/albumInfo.ts` | Einstellungen aus dem Admin-Bereich (`/data/admin.json`) und wie sie Titel, Badges und Resultat ändern |
+| `src/lib/stats.ts` | Zähler für die Statistik (`/data/stats.json`) |
+| `src/app/statistik/…`, `src/proxy.ts` | Statistik und Admin-Bereich, Passwortschutz |
 | `src/lib/format.ts` | Albumnamen („Saison – Spiel") → Saison/Titel, Datum, Gruppierung |
 | `src/lib/portraits.ts` | Kaderporträts: Ordner `_Portraits` auf der Storage Box (`Vorname Nachname.jpg`), Startbestand `public/portraits`; Zuordnung über den Namen in Immich |
 | `src/lib/face.ts` | Gesichtsbild aus dem neusten Foto für alle ohne Kaderporträt |

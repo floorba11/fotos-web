@@ -1,5 +1,5 @@
 import { getAlbum, isUuid } from "@/lib/immich";
-import { count } from "@/lib/stats";
+import { count, countWeek } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +11,6 @@ export async function POST(request: Request) {
   const album = await getAlbum(id).catch(() => null);
   if (!album) return new Response(null, { status: 404 });
   count(id, "views", request);
+  countWeek("views", request);
   return new Response(null, { status: 204 });
 }

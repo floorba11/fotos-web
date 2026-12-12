@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatDate, isOtherAlbum, parseAlbumName } from "@/lib/format";
-import { getAlbumExif, getAlbums, type Album } from "@/lib/immich";
-import { parseAlbumTitle } from "@/lib/parseAlbumTitle";
+import { AdminNav } from "@/components/AdminNav";
+import { admin } from "@/lib/admin";
+import { albumInfo } from "@/lib/albumInfo";
+import { formatDate } from "@/lib/format";
+import { getAlbumExif, getAlbumPhotosRaw, getAllAlbums, getPeople, type Album } from "@/lib/immich";
 import { buildOverview, type PhotoOverview, type Tally } from "@/lib/photoStats";
-import { stats } from "@/lib/stats";
+import { isoWeek, stats, type WeekStats } from "@/lib/stats";
 import "@/styles/statistik.css";
 
 // Nur für Luc (Passwortschutz in src/proxy.ts)
@@ -21,13 +23,13 @@ type Sort = keyof typeof SORTS;
 const n = (v: number) => v.toLocaleString("de-CH");
 
 /** EXIF aller sichtbaren Alben, höchstens 4 gleichzeitig (Immich läuft auf einem kleinen Server) */
-async function loadOverview(albums: Album[]): Promise<PhotoOverview | null> {
+async function loadOverview(albums: Album[], locations: Map<string, string | null>): Promise<PhotoOverview | null> {
   try {
-    const out: { name: string; photos: Awaited<ReturnType<typeof getAlbumExif>> }[] = [];
+    const out: { name: string; location: string | null; photos: Awaited<ReturnType<typeof getAlbumExif>> }[] = [];
     for (let i = 0; i < albums.length; i += 4) {
       const batch = albums.slice(i, i + 4);
       const exif = await Promise.all(batch.map((a) => getAlbumExif(a.id)));
-      batch.forEach((a, j) => out.push({ name: a.name, photos: exif[j] }));
+      batch.forEach((a, j) => out.push({ name: a.name, location: locations.get(a.id) ?? null, photos: exif[j] }));
     }
     return buildOverview(out);
   } catch {
@@ -36,6 +38,31 @@ async function loadOverview(albums: Album[]): Promise<PhotoOverview | null> {
 }
 
 const TOP = 8;
+
+/** die letzten n Kalenderwochen, älteste zuerst; erst ab der ersten gezählten Woche */
+function lastWeeks(weeks: Record<string, WeekStats>, n: number) {
+  const out: { key: string; label: string; w: WeekStats }[] = [];
+  const first = Object.keys(weeks).sort()[0]; // "2026-W50" sortiert richtig
+  if (!first) return out;
+  const now = Date.now();
+  for (let i = n - 1; i >= 0; i--) {
+    const key = isoWeek(new Date(now - i * 7 * 86_400_000));
+    if (key < first) continue;
+    out.push({ key, label: `KW ${Number(key.slice(6))}`, w: weeks[key] ?? { views: 0, zips: 0, photos: 0, athletes: 0 } });
+  }
+  return out;
+}
+
+/** Foto → Album (für Links), über alle Alben ausser "_"-Alben */
+async function photoAlbums(albums: Album[]): Promise<Map<string, Album>> {
+  const out = new Map<string, Album>();
+  for (let i = 0; i < albums.length; i += 4) {
+    const batch = albums.slice(i, i + 4);
+    const photos = await Promise.all(batch.map((a) => getAlbumPhotosRaw(a.id).catch(() => [])));
+    batch.forEach((a, j) => photos[j].forEach((p) => out.has(p.id) || out.set(p.id, a)));
+  }
+  return out;
+}
 
 function BarList({ title, items, total }: { title: string; items: Tally[]; total: number }) {
   const max = Math.max(1, ...items.map((i) => i.count));
@@ -75,19 +102,21 @@ function BarList({ title, items, total }: { title: string; items: Tally[]; total
 export default async function StatsPage({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
   const sortParam = (await searchParams).sort;
   const sort: Sort = sortParam && sortParam in SORTS ? (sortParam as Sort) : "datum";
-  const [albums, data] = await Promise.all([getAlbums(), stats.all()]);
-  const overview = await loadOverview(albums);
+  // auch im Admin-Bereich ausgeblendete Alben: ihre Zahlen bleiben interessant
+  const [albums, data, settings] = await Promise.all([getAllAlbums(), stats.all(), admin.read()]);
+  const infos = new Map(albums.map((a) => [a.id, albumInfo(a.name, a.id, settings.albums[a.id])]));
+  const overview = await loadOverview(albums, new Map([...infos].map(([id, i]) => [id, i.location])));
 
   const rows = albums.map((a) => {
     const s = data.albums[a.id] ?? { views: 0, zips: 0, photos: 0 };
-    const { season, title } = parseAlbumName(a.name);
-    const other = isOtherAlbum(a.name);
+    const info = infos.get(a.id)!;
     return {
-      tags: other ? [] : parseAlbumTitle(title).tags,
+      tags: info.tags,
       id: a.id,
-      href: isOtherAlbum(a.name) ? `/weitere/${a.id}` : `/album/${a.id}`,
-      title: parseAlbumTitle(title).cleanTitle || title,
-      season,
+      href: info.other ? `/weitere/${a.id}` : `/album/${a.id}`,
+      title: info.cleanTitle || info.title,
+      hidden: !!settings.albums[a.id]?.hidden,
+      season: info.season,
       start: a.start,
       count: a.count,
       ...s,
@@ -112,10 +141,29 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   }
   const tagList = [...tagRows.values()].sort((a, b) => b.albums - a.albums || a.label.localeCompare(b.label, "de"));
 
+  // neue Zähler (seit Dez. 2026): Wochenverlauf, meistgeladene Fotos, Athletenseiten
+  const weeks = lastWeeks(data.weeks, 12);
+  const weekMax = Math.max(1, ...weeks.map((w) => w.w.views + w.w.athletes));
+  const topPhotos = Object.entries(data.photoDownloads)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12);
+  const [albumOf, people] = await Promise.all([
+    topPhotos.length ? photoAlbums(albums) : Promise.resolve(new Map<string, Album>()),
+    getPeople().catch(() => []),
+  ]);
+  const shownPhotos = topPhotos.filter(([id]) => albumOf.has(id));
+  const names = new Map(people.map((p) => [p.id, p.name]));
+  const athletes = Object.entries(data.athleteViews)
+    .filter(([id]) => names.has(id))
+    .map(([id, count]) => ({ label: names.get(id)!, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "de"));
+  const athleteTotal = athletes.reduce((t, a) => t + a.count, 0);
+
   const total = rows.reduce((t, r) => ({ views: t.views + r.views, zips: t.zips + r.zips, photos: t.photos + r.photos }), { views: 0, zips: 0, photos: 0 });
 
   return (
     <>
+      <AdminNav active="/statistik" />
       <header className="page-head">
         <div>
           <p className="eyebrow">Nur für dich</p>
@@ -137,6 +185,73 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <span className="st-num">{n(total.photos)}</span>
           <span className="st-label">Einzelfotos geladen</span>
         </div>
+      </div>
+
+      <h2 className="st-h2 st-section">Verlauf pro Woche</h2>
+      {weeks.length === 0 ? (
+        <p className="st-empty">Noch keine Zahlen. Der Wochenverlauf beginnt mit dem ersten Aufruf nach diesem Update.</p>
+      ) : (
+        <>
+          <div className="st-scroll">
+            <table className="st-table">
+              <thead>
+                <tr>
+                  <th scope="col">Woche</th>
+                  <th scope="col">Aufrufe (Alben + Athleten)</th>
+                  <th scope="col" className="st-r">Alben</th>
+                  <th scope="col" className="st-r">Athleten</th>
+                  <th scope="col" className="st-r">ZIP (alle)</th>
+                  <th scope="col" className="st-r">Einzelfotos (alle)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {weeks.map(({ key, label, w }) => (
+                  <tr key={key}>
+                    <td className="st-date">{label}</td>
+                    <td className="st-week-bar">
+                      <span className="st-bar-track" aria-hidden="true">
+                        <span className="st-bar-fill" style={{ width: `${((w.views + w.athletes) / weekMax) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="st-r st-strong">{n(w.views)}</td>
+                    <td className="st-r">{n(w.athletes)}</td>
+                    <td className="st-r">{n(w.zips)}</td>
+                    <td className="st-r">{n(w.photos)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="st-note">
+            «alle» zählt auch Athletenseiten und Auswahl-ZIPs mit; die Zahlen oben und in der Albumliste nur Albumseiten.
+          </p>
+        </>
+      )}
+
+      <div className="st-panels">
+        <section className="st-panel">
+          <h2 className="st-h2">Meistgeladene Fotos</h2>
+          {shownPhotos.length ? (
+            <ol className="st-top-photos">
+              {shownPhotos.map(([id, count]) => {
+                const album = albumOf.get(id)!;
+                const href = `${infos.get(album.id)?.other ? "/weitere" : "/album"}/${album.id}?foto=${id}`;
+                return (
+                  <li key={id}>
+                    <Link href={href} title={infos.get(album.id)?.cleanTitle}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/statistik/vorschau/${id}`} alt="" loading="lazy" />
+                      <span>{n(count)}×</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="st-empty">Noch keine Downloads gezählt (Original, Insta, Story).</p>
+          )}
+        </section>
+        <BarList title="Athletenseiten (Aufrufe)" items={athletes} total={athleteTotal} />
       </div>
 
       <h2 className="st-h2 st-section">Fotos</h2>
@@ -234,6 +349,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <tr key={r.id}>
                 <td>
                   <Link href={r.href}>{r.title}</Link>
+                  {r.hidden && <span className="st-tag st-tag-off">AUSGEBLENDET</span>}
                   {(r.season || r.tags.length > 0) && (
                     <span className="st-season">
                       {r.season}

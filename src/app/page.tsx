@@ -1,20 +1,20 @@
+import Link from "next/link";
 import { AlbumBrowser } from "@/components/AlbumBrowser";
-import { formatDateRange, isOtherAlbum, parseAlbumName } from "@/lib/format";
-import { getAlbums, pickHeroPhotoId } from "@/lib/immich";
+import { albumCards } from "@/lib/cards";
+import { isOtherAlbum } from "@/lib/format";
+import { admin } from "@/lib/admin";
+import { getAlbums, getGamePhotoAlbums, pickHeroPhotoId } from "@/lib/immich";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   // Titelbild ist optional: ohne Favoriten bleibt die Startseite trotzdem nutzbar
-  const [all, hero] = await Promise.all([getAlbums(), pickHeroPhotoId().catch(() => null)]);
+  const [all, random, settings] = await Promise.all([getAlbums(), pickHeroPhotoId().catch(() => null), admin.read()]);
+  // im Admin-Bereich fest gewähltes Titelbild, solange es in einem sichtbaren Spielalbum liegt
+  const fixed = settings.site.heroId;
+  const hero = fixed && (await getGamePhotoAlbums().catch(() => null))?.has(fixed) ? fixed : random;
   const albums = all.filter((a) => !isOtherAlbum(a.name));
-  const cards = albums.map((a) => ({
-    id: a.id,
-    ...parseAlbumName(a.name),
-    date: formatDateRange(a.start, a.end),
-    count: a.count,
-    coverId: a.coverId,
-  }));
+  const cards = await albumCards(albums);
   // Titelbild: zufälliger Favorit, sonst das Cover des neuesten Spiels
   const heroId = hero ?? cards.find((c) => c.coverId)?.coverId ?? null;
 
@@ -29,6 +29,12 @@ export default async function Home() {
           </>
         )}
         <div className="hero-in wrap">
+          {/* das Titelbild ist ein Favorit: dann gibt es auch eine Best-of-Seite */}
+          {hero && (
+            <Link href="/best-of" className="eyebrow hero-chip">
+              Best of ansehen →
+            </Link>
+          )}
           <h1>
             Vollgas auf dem Feld. <em>Für immer im Kasten.</em>
           </h1>

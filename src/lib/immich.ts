@@ -1,3 +1,4 @@
+import { admin } from "./admin";
 import { isOtherAlbum } from "./format";
 import { compareByLastName } from "./name";
 
@@ -11,6 +12,8 @@ export type Album = {
   count: number;
   start: string | null;
   end: string | null;
+  /** wann das Album in Immich angelegt wurde (für die «Neu»-Markierung) */
+  created: string | null;
 };
 export type Photo = { id: string; name: string; width: number; height: number; takenAt: string };
 export type Person = { id: string; name: string };
@@ -82,6 +85,7 @@ type RawAlbum = {
   assetCount: number;
   startDate?: string;
   endDate?: string;
+  createdAt?: string;
 };
 
 const toAlbum = (a: RawAlbum): Album => ({
@@ -91,10 +95,11 @@ const toAlbum = (a: RawAlbum): Album => ({
   count: a.assetCount,
   start: a.startDate ?? null,
   end: a.endDate ?? null,
+  created: a.createdAt ?? null,
 });
 
-/** Alle sichtbaren Alben, neueste zuerst */
-export function getAlbums(): Promise<Album[]> {
+/** Alle Alben ausser "_"-Alben und leeren, neueste zuerst, auch die im Admin-Bereich ausgeblendeten (für den Admin-Bereich) */
+export function getAllAlbums(): Promise<Album[]> {
   return cached("albums", TTL, async () => {
     const raw = await json<RawAlbum[]>("/albums");
     return raw
@@ -102,6 +107,24 @@ export function getAlbums(): Promise<Album[]> {
       .filter((a) => a.count > 0 && !isHiddenAlbum(a.name))
       .sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""));
   });
+}
+
+/**
+ * Alle sichtbaren Alben, neueste zuerst. Berücksichtigt den Admin-Bereich: ausgeblendete Alben fehlen, eigenes
+ * Titelbild, ausgeblendete Fotos zählen nicht mit. Gilt sofort, ohne auf den Zwischenspeicher zu warten.
+ */
+export async function getAlbums(): Promise<Album[]> {
+  const [albums, settings] = await Promise.all([getAllAlbums(), admin.read()]);
+  const hiddenPerAlbum = new Map<string, number>();
+  for (const h of Object.values(settings.hiddenPhotos)) if (h.album) hiddenPerAlbum.set(h.album, (hiddenPerAlbum.get(h.album) ?? 0) + 1);
+  return albums
+    .filter((a) => !settings.albums[a.id]?.hidden)
+    .map((a) => {
+      const cover = settings.albums[a.id]?.cover;
+      const coverId = cover && !settings.hiddenPhotos[cover] ? cover : a.coverId && !settings.hiddenPhotos[a.coverId] ? a.coverId : null;
+      return { ...a, coverId, count: Math.max(0, a.count - (hiddenPerAlbum.get(a.id) ?? 0)) };
+    })
+    .filter((a) => a.count > 0);
 }
 
 export async function getAlbum(id: string): Promise<Album | null> {
@@ -144,8 +167,15 @@ async function searchPhotos(filter: Record<string, unknown>): Promise<Photo[]> {
   return out.sort((a, b) => a.takenAt.localeCompare(b.takenAt) || a.name.localeCompare(b.name));
 }
 
-export function getAlbumPhotos(id: string): Promise<Photo[]> {
+/** Alle Fotos eines Albums, auch die im Admin-Bereich ausgeblendeten (für den Admin-Bereich) */
+export function getAlbumPhotosRaw(id: string): Promise<Photo[]> {
   return cached(`album:${id}`, TTL, () => searchPhotos({ albumIds: [id] }));
+}
+
+/** Fotos eines Albums ohne die im Admin-Bereich ausgeblendeten, älteste zuerst */
+export async function getAlbumPhotos(id: string): Promise<Photo[]> {
+  const [photos, settings] = await Promise.all([getAlbumPhotosRaw(id), admin.read()]);
+  return photos.filter((p) => !settings.hiddenPhotos[p.id]);
 }
 
 /**
@@ -156,9 +186,37 @@ export function getVisiblePhotoIds(): Promise<Set<string>> {
   return cached("visible", TTL, async () => photoIds(await getAlbums()));
 }
 
-/** IDs der Fotos aus Spielalben, ohne "Weitere Fotos": nur diese erscheinen auf Spielerseiten */
-function getGamePhotoIds(): Promise<Set<string>> {
-  return cached("visible:spiele", TTL, async () => photoIds((await getAlbums()).filter((a) => !isOtherAlbum(a.name))));
+/** IDs aller Fotos ausser denen aus "_"-Alben, auch ausgeblendete: nur für die Vorschaubilder im Admin-Bereich */
+export function getAllPhotoIds(): Promise<Set<string>> {
+  return cached("visible:alle", TTL, async () => {
+    const albums = await getAllAlbums();
+    const ids = new Set<string>();
+    for (let i = 0; i < albums.length; i += 4) {
+      const batch = await Promise.all(albums.slice(i, i + 4).map((a) => getAlbumPhotosRaw(a.id)));
+      for (const photos of batch) for (const p of photos) ids.add(p.id);
+    }
+    return ids;
+  });
+}
+
+/**
+ * Spielalbum jedes Fotos aus Spielalben, ohne "Weitere Fotos": nur diese Fotos erscheinen auf Spielerseiten.
+ * Liegt ein Foto in mehreren Alben, gilt das neueste.
+ */
+export function getGamePhotoAlbums(): Promise<Map<string, Album>> {
+  return cached("visible:spiele", TTL, async () => {
+    const albums = (await getAlbums()).filter((a) => !isOtherAlbum(a.name));
+    const out = new Map<string, Album>();
+    // höchstens 4 Alben gleichzeitig, um Immich auf dem kleinen Server nicht zu überlasten
+    for (let i = 0; i < albums.length; i += 4) {
+      const batch = albums.slice(i, i + 4);
+      const photos = await Promise.all(batch.map((a) => getAlbumPhotos(a.id)));
+      batch.forEach((a, j) => {
+        for (const p of photos[j]) if (!out.has(p.id)) out.set(p.id, a);
+      });
+    }
+    return out;
+  });
 }
 
 async function photoIds(albums: Album[]): Promise<Set<string>> {
@@ -171,13 +229,39 @@ async function photoIds(albums: Album[]): Promise<Set<string>> {
   return ids;
 }
 
+/** Alle Favoriten (Herz in Immich), auch aus "_"-Alben: vor dem Anzeigen immer mit sichtbaren Fotos abgleichen */
+function getFavorites(): Promise<Photo[]> {
+  return cached("favorites", TTL, () => searchPhotos({ isFavorite: true, type: "IMAGE" }));
+}
+
+/** IDs der Favoriten, die in einem sichtbaren Album liegen */
+export function getFavoriteIds(): Promise<Set<string>> {
+  return cached("favorites:visible", TTL, async () => {
+    const [favorites, visible] = await Promise.all([getFavorites(), getVisiblePhotoIds()]);
+    return new Set(favorites.filter((p) => visible.has(p.id)).map((p) => p.id));
+  });
+}
+
+/** Favoriten aus Spielalben mit ihrem Album, neueste zuerst: die Highlights für «Best of» */
+export function getHighlights(): Promise<{ photo: Photo; album: Album }[]> {
+  return cached("highlights", TTL, async () => {
+    const [favorites, albums] = await Promise.all([getFavorites(), getGamePhotoAlbums()]);
+    return favorites
+      .flatMap((photo) => {
+        const album = albums.get(photo.id);
+        return album ? [{ photo, album }] : [];
+      })
+      .reverse();
+  });
+}
+
 /**
- * Favoriten (Herz in Immich) im Querformat aus Spielalben: Kandidaten für das Titelbild der Startseite.
+ * Favoriten im Querformat aus Spielalben: Kandidaten für das Titelbild der Startseite.
  * Fotos aus "_"-Alben oder "Weitere Fotos" kommen nie vor.
  */
 export function getHeroPhotoIds(): Promise<string[]> {
   return cached("hero", TTL, async () => {
-    const [favorites, visible] = await Promise.all([searchPhotos({ isFavorite: true, type: "IMAGE" }), getGamePhotoIds()]);
+    const [favorites, visible] = await Promise.all([getFavorites(), getGamePhotoAlbums()]);
     return favorites.filter((p) => visible.has(p.id) && p.width > p.height).map((p) => p.id);
   });
 }
@@ -191,9 +275,16 @@ export async function pickHeroPhotoId(): Promise<string | null> {
 /** Fotos einer Person aus sichtbaren Spielalben, neueste zuerst */
 export function getPersonPhotos(id: string): Promise<Photo[]> {
   return cached(`person:${id}`, TTL, async () => {
-    const [photos, visible] = await Promise.all([searchPhotos({ personIds: [id] }), getGamePhotoIds()]);
+    const [photos, visible] = await Promise.all([searchPhotos({ personIds: [id] }), getGamePhotoAlbums()]);
     return photos.filter((p) => visible.has(p.id)).reverse();
   });
+}
+
+/** Fotos, auf denen beide Personen erkannt sind ("Zusammen auf dem Foto"), neueste zuerst */
+export async function getPairPhotos(id: string, otherId: string): Promise<Photo[]> {
+  const [mine, theirs] = await Promise.all([getPersonPhotos(id), getPersonPhotos(otherId)]);
+  const shared = new Set(theirs.map((p) => p.id));
+  return mine.filter((p) => shared.has(p.id));
 }
 
 /** Gesichtsrahmen in Pixeln des Bildes, auf dem Immich das Gesicht erkannt hat (imageWidth × imageHeight) */

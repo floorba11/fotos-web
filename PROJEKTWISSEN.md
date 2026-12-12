@@ -165,7 +165,6 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/face/[id]` | Route Handler | Kaderporträt (Datei aus `_Portraits`, auf 240×240 zugeschnitten), sonst Gesicht aus neustem sichtbaren Foto (sharp, 240×240), sonst SVG-Platzhalter. Nie das Immich-Personen-Thumbnail (könnte aus privatem Foto stammen) |
 | `/zip/[kind]/[id]` | Route Handler | `kind` = `album` oder `spieler` (mit `?mit=<id>` nur gemeinsame Fotos); ZIP über Immich `/download/info` + `/download/archive`, gestreamt (`lib/zip.ts`); max. **3 ZIPs gleichzeitig** (alle Arten zusammen), sonst 503 mit `Retry-After: 60` |
 | `/zip/auswahl` | Route Handler (POST) | Auswahl-ZIP aus „Fotos auswählen": Formularfeld `ids` (kommagetrennt, max. 500, nur sichtbare Fotos), optional `album` (zählt als ZIP des Albums, wenn alle Fotos darin liegen) |
-| `/insta/[id]` | Route Handler | `?format=post` (1080×1350) oder `story` (1080×1920): ganzes Foto auf unscharfem Hintergrund mit floorba11-Credit (`lib/insta.ts`, sharp; Schrift `fonts-dejavu-core` im Docker-Image). Max. 2 gleichzeitig. Mit `?album=` zählt es als Einzelfoto-Download |
 | `/robots.txt` | `app/robots.ts` | `Allow: /` (damit Google das noindex sieht) |
 | `/statistik` | `app/statistik/page.tsx` | **Nur für Luc** (Passwort `STATS_PASSWORD`, Schutz in `src/proxy.ts` für alles unter `/statistik`, ohne Passwort 404): Aufrufe, ZIP-Downloads und Einzelfoto-Downloads pro Album (sortierbar); Verlauf pro Woche; meistgeladene Fotos; Aufrufe der Athletenseiten; Foto-Übersicht (Anzahl, Kameras, Objektive, Kamera+Objektiv, Orte aus EXIF via `getAlbumExif`/`photoStats.ts`, Ort sonst Spielort aus Albumname); Auswertung nach Tags. Reiter oben (`AdminNav`): Statistik · Alben · Startseite · Werkzeuge |
 | `/statistik/alben` | `app/statistik/alben/page.tsx` | Admin: Liste aller Alben (auch ausgeblendete) mit Resultat, Fotos, „Bearbeiten“ |
@@ -179,8 +178,7 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 Navigation: **Spiele** · **Athleten** (früher „Spieler"; URL bleibt `/spieler`) · **Off-Court**. „Best of" bewusst nicht in der
 Navigation (auf dem Handy zu eng), sondern als Link im Titelbild.
 
-Grossansicht (`Gallery`): Original herunterladen, **Teilen** (Web Share API mit dem Bild, sonst Link kopieren), **Insta 4:5**,
-**Story 9:16**, **Melden** (nur mit `CONTACT_EMAIL`: `mailto:` mit Foto-Link). `?foto=<id>` öffnet ein Foto direkt
+Grossansicht (`Gallery`): Original herunterladen, **Melden** (nur mit `CONTACT_EMAIL`: `mailto:` mit Foto-Link). `?foto=<id>` öffnet ein Foto direkt
 (`lib/photoLinks.ts`). **Fotos auswählen** → Auswahl-ZIP. **«Neu»** auf Match-Postern: Album nach dem letzten Besuch
 angelegt (`createdAt` aus Immich; `lib/lastVisit.ts`, nur `localStorage`/`sessionStorage`, kein Cookie).
 Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
@@ -205,7 +203,6 @@ Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
 | `toast.ts` | Mini-Toast-Eventsystem (`fotos:toast`), `copyText` mit Fallback |
 | `zip.ts` | `zipResponse` (gemeinsamer ZIP-Download mit Limit), `parseSelection` (Auswahl-IDs prüfen) |
 | `download.ts` | `fileName` (Dateiname aus Immich-Header), `countPhotoDownload` (zählt nur, wenn das Foto im Album liegt) |
-| `insta.ts` | `renderInsta` (Instagram-Formate mit Credit), `fitInside` |
 | `photoLinks.ts` | `photoLink` (`?foto=`), `reportMailto`, `fileSlug`, `MAX_SELECTION` (500) |
 | `lastVisit.ts` | `rememberVisit`/`isNewSince` für «Neu» |
 | `playerFilter.ts` | Zählen und Filtern nach Saison/Spiel auf der Athletenseite |
@@ -312,7 +309,7 @@ Tests in `tests/`: `admin`, `albumInfo`, `face`, `format`, `immich`, `insta`, `l
 7. Dark-Arena-Design mit Hero aus Favoriten (#8); Gameday-Redesign „Maroon Mood": Match-Poster, Roster, Fairplay (#9)
 8. Spiele im Fokus, „Spieler" → „Athleten" (#10); Hero klar mit schwebender Suche (#11); Download-Popup entfernt (#12)
 9. Doku + Porträts aus `_Portraits` (#13); noindex statt robots-Sperre (#14); Statistik (#15, #16); Sortierung nach Nachname (#17)
-10. Teilen, Insta-Formate, Auswahl-ZIP, Highlights, Best of, Athleten-Filter, «Zusammen», «Neu», Admin-Bereich (#18)
+10. Teilen, Insta-Formate, Auswahl-ZIP, Highlights, Best of, Athleten-Filter, «Zusammen», «Neu», Admin-Bereich (#18); Teilen und Insta-Formate wieder entfernt (Luc, Dez. 2026)
 
 **fotos-server**
 1. Immich-Stack, album-sync (pro Ordner ein Album)
@@ -326,10 +323,10 @@ Tests in `tests/`: `admin`, `albumInfo`, `face`, `format`, `immich`, `insta`, `l
 - **Aufrufe**: Albumseite geöffnet (per JavaScript gemeldet, einmal pro Browser-Tab; Link-Vorabladen und Bots ohne JS zählen nicht).
 - **ZIP**: „Alle herunterladen (ZIP)" eines Albums gestartet, oder ein Auswahl-ZIP, dessen Fotos alle aus diesem Album
   stammen (Spieler-ZIPs zählen nicht).
-- **Einzelfotos**: Original-, Insta- oder Story-Download aus der Lightbox einer Albumseite (`?album=<id>`, nur wenn das Foto im Album liegt).
+- **Einzelfotos**: Original-Download aus der Lightbox einer Albumseite (`?album=<id>`, nur wenn das Foto im Album liegt).
   Downloads von Spielerseiten zählen keinem Album.
-- **Athletenseiten**: Aufrufe pro Person (wie bei Alben einmal pro Tab). **Meistgeladene Fotos**: Original-, Insta- und
-  Story-Downloads pro Foto, egal von welcher Seite. **Verlauf pro Woche**: dieselben Zähler pro Kalenderwoche.
+- **Athletenseiten**: Aufrufe pro Person (wie bei Alben einmal pro Tab). **Meistgeladene Fotos**: Original-Downloads
+  pro Foto, egal von welcher Seite. **Verlauf pro Woche**: dieselben Zähler pro Kalenderwoche.
 - Zählung begann mit dem Deploy dieser Funktion (Nov. 2026, die neuen Zähler Dez. 2026); frühere Zahlen gibt es nicht.
 
 ## 9. Offene Punkte / Ideen

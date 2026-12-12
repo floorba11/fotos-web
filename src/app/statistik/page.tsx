@@ -248,7 +248,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               })}
             </ol>
           ) : (
-            <p className="st-empty">Noch keine Downloads gezählt (Original, Insta, Story).</p>
+            <p className="st-empty">Noch keine Downloads gezählt (Original).</p>
           )}
         </section>
         <BarList title="Athletenseiten (Aufrufe)" items={athletes} total={athleteTotal} />

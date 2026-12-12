@@ -12,8 +12,7 @@ Besucher → Caddy (Portal, ~/unihockey) → fotos_web:3000 → Immich-API (immi
 - **Album** (`/album/<id>`): Fotoraster, Grossansicht (Pfeiltasten, Wischen), Original- und ZIP-Download.
   Deine Immich-Favoriten (Herz) stehen oben als **Highlights**. Alben, die seit dem letzten Besuch dazugekommen sind,
   tragen auf der Startseite ein **«Neu»** (nur im Browser gemerkt, kein Cookie).
-- **Grossansicht**: **Teilen** (Handy: Teilen-Menü mit dem Bild, sonst Link kopieren), **Insta 4:5** und **Story 9:16**
-  (`/insta/<id>`: ganzes Foto auf unscharfem Hintergrund, mit floorba11-Credit) und **Melden** (Mail an `CONTACT_EMAIL`
+- **Grossansicht**: Original herunterladen und **Melden** (Mail an `CONTACT_EMAIL`
   mit dem Link zum Foto). `?foto=<id>` in der Adresse öffnet ein Foto direkt.
 - **Fotos auswählen**: in jeder Galerie Fotos antippen und nur diese als ZIP laden (`POST /zip/auswahl`, höchstens 500).
 - **Best of** (`/best-of`): alle Favoriten aus Spielalben, nach Saison. Link im Titelbild der Startseite.

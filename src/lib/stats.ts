@@ -20,7 +20,7 @@ export type WeekStats = {
   views: number;
   /** ZIP-Downloads aller Art (Album, Athlet, Auswahl) */
   zips: number;
-  /** Einzelfotos aller Art (Original, Insta, Story), auch von Athletenseiten */
+  /** Einzelfotos aller Art (Original), auch von Athletenseiten */
   photos: number;
   /** Aufrufe von Athletenseiten */
   athletes: number;
@@ -31,7 +31,7 @@ export type WeekKind = keyof WeekStats;
 export type StatsData = {
   since: string;
   albums: Record<string, AlbumStats>;
-  /** Downloads pro Foto (Original, Insta, Story), seit Dez. 2026 */
+  /** Downloads pro Foto (Original), seit Dez. 2026 */
   photoDownloads: Record<string, number>;
   /** Aufrufe pro Athletenseite (Immich-Personen-ID), seit Dez. 2026 */
   athleteViews: Record<string, number>;
@@ -187,7 +187,7 @@ export function countWeek(kind: WeekKind, request: Request): void {
   stats.week(kind).catch(() => {});
 }
 
-/** Download eines einzelnen Fotos (Original, Insta, Story), egal von welcher Seite; zählt auch für die Woche */
+/** Download eines einzelnen Fotos (Original), egal von welcher Seite; zählt auch für die Woche */
 export function countPhoto(photoId: string, request: Request): void {
   if (isBot(request.headers.get("user-agent"))) return;
   stats.photo(photoId).catch(() => {});

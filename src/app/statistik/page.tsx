@@ -101,7 +101,14 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   let mapPlaces: Place[] = overview?.placePoints ?? [];
   const missing = mapPlaces.filter((p) => p.lat === null).map((p) => p.label);
   if (missing.length) {
-    const found = await geocoder.locate(missing).catch(() => new Map<string, { lat: number; lon: number }>());
+    // Mittelpunkt der Fotos mit GPS in der Schweiz: bei gleichen Namen (Eschenbach LU/SG) gilt der nähere Ort
+    const gps = mapPlaces.filter((p) => p.lat !== null && p.lon !== null && p.lat > 45.7 && p.lat < 47.9 && p.lon > 5.9 && p.lon < 10.6);
+    const gpsCount = gps.reduce((t, p) => t + p.count, 0);
+    // ohne GPS-Fotos: Kanton Luzern, wo die meisten Spiele stattfinden
+    const near = gpsCount
+      ? { lat: gps.reduce((t, p) => t + p.lat! * p.count, 0) / gpsCount, lon: gps.reduce((t, p) => t + p.lon! * p.count, 0) / gpsCount }
+      : { lat: 47.05, lon: 8.3 };
+    const found = await geocoder.locate(missing, near).catch(() => new Map<string, { lat: number; lon: number }>());
     mapPlaces = mapPlaces.map((p) => (p.lat === null && found.has(p.label) ? { ...p, ...found.get(p.label)! } : p));
   }
   const mapDots = mapPlaces.flatMap((p) => (p.lat !== null && p.lon !== null ? [{ label: p.label, count: p.count, lat: p.lat, lon: p.lon }] : []));

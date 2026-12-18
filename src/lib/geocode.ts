@@ -5,13 +5,34 @@ import { dirname } from "node:path";
 // zuerst bei swisstopo (Gemeinden, dann Ortsnamen der Schweiz; frei, ohne Schlüssel), sonst bei OpenStreetMap
 // (Nominatim, für Orte im Ausland). Gesendet wird nur der Ortsname. Das Ergebnis bleibt in einer Datei im Volume;
 // "nicht gefunden" wird nach einer Woche nochmals versucht.
+// Gibt es einen Namen mehrfach (Eschenbach LU/SG), gilt der Ort, der am nächsten bei den übrigen Fotos liegt.
 
 export type Coords = { lat: number; lon: number };
-/** miss: Zeitpunkt des erfolglosen Versuchs; null = alte Datei, sofort nochmals versuchen */
-type Cache = Record<string, Coords | { miss: number } | null>;
+/** v: Version der Suche (ältere Einträge werden neu gesucht); miss: Zeitpunkt des erfolglosen Versuchs; null = alte Datei */
+type Cache = Record<string, (Coords & { v?: number }) | { miss: number } | null>;
 
+const VERSION = 2;
 const RETRY_MS = 7 * 86_400_000;
-const isCoords = (v: Cache[string] | undefined): v is Coords => !!v && "lat" in v;
+const isCoords = (v: Cache[string] | undefined): v is Coords & { v?: number } => !!v && "lat" in v;
+
+/** grobe Distanz, reicht zum Vergleichen */
+const dist = (a: Coords, b: Coords) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180));
+
+/** "<b>Eschenbach (LU)</b>" → "eschenbach" */
+const baseName = (label: string) =>
+  label
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s*\(.*$/, "")
+    .trim()
+    .toLowerCase();
+
+/** unter mehreren Treffern: gleicher Name vor ähnlichem, dann der nächste bei near (sonst der erste) */
+export function pick<T extends Coords & { label?: string }>(hits: T[], name: string, near?: Coords): T | undefined {
+  const exact = hits.filter((h) => h.label !== undefined && baseName(h.label) === name.trim().toLowerCase());
+  const pool = exact.length ? exact : hits.slice(0, 1);
+  if (!near) return pool[0];
+  return [...pool].sort((a, b) => dist(a, near) - dist(b, near))[0];
+}
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 const SWISSTOPO = "https://api3.geo.admin.ch/rest/services/api/SearchServer";
@@ -46,34 +67,40 @@ export function createGeocoder(file: string, { fetchFn = fetch as Fetch, pauseMs
     return (await res.json().catch(() => undefined)) as T | undefined;
   }
 
-  async function swisstopo(name: string): Promise<Coords | null | undefined> {
+  async function swisstopo(name: string, near?: Coords): Promise<Coords | null | undefined> {
     type Hit = { attrs: { lat: number; lon: number; label?: string } };
     let reached = false;
     // gg25 = Gemeinden, gazetteer = übrige Ortsnamen (Dörfer, Weiler)
     for (const origins of ["gg25", "gazetteer"]) {
       const r = await get<{ results?: Hit[] }>(
-        `${SWISSTOPO}?type=locations&sr=4326&limit=1&origins=${origins}&searchText=${encodeURIComponent(name)}`,
+        `${SWISSTOPO}?type=locations&sr=4326&limit=10&origins=${origins}&searchText=${encodeURIComponent(name)}`,
       );
       if (r === undefined) continue;
       reached = true;
-      const a = r.results?.[0]?.attrs;
-      if (a && Number.isFinite(a.lat) && Number.isFinite(a.lon)) return { lat: a.lat, lon: a.lon };
+      const hits = (r.results ?? []).map((h) => h.attrs).filter((a) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon));
+      const a = pick(hits, name, near);
+      if (a) return { lat: a.lat, lon: a.lon };
     }
     return reached ? null : undefined;
   }
 
-  async function nominatim(name: string): Promise<Coords | null | undefined> {
-    const hits = await get<{ lat: string; lon: string }[]>(`${NOMINATIM}?format=json&limit=1&q=${encodeURIComponent(name)}`);
-    if (hits === undefined) return undefined;
-    return hits[0] ? { lat: Number(hits[0].lat), lon: Number(hits[0].lon) } : null;
+  async function nominatim(name: string, near?: Coords): Promise<Coords | null | undefined> {
+    const raw = await get<{ lat: string; lon: string; name?: string }[]>(`${NOMINATIM}?format=json&limit=5&q=${encodeURIComponent(name)}`);
+    if (raw === undefined) return undefined;
+    const hit = pick(
+      raw.map((h) => ({ lat: Number(h.lat), lon: Number(h.lon), label: h.name })),
+      name.split(",")[0],
+      near,
+    );
+    return hit ? { lat: hit.lat, lon: hit.lon } : null;
   }
 
-  async function lookup(name: string): Promise<Coords | null | undefined> {
-    const ch = await swisstopo(name);
+  async function lookup(name: string, near?: Coords): Promise<Coords | null | undefined> {
+    const ch = await swisstopo(name, near);
     if (ch) return ch;
     // Ausland (oder swisstopo nicht erreichbar): OpenStreetMap, höchstens eine Anfrage pro Sekunde
     await new Promise((r) => setTimeout(r, pauseMs));
-    const world = await nominatim(name);
+    const world = await nominatim(name, near);
     if (world) return world;
     return ch === undefined && world === undefined ? undefined : null;
   }
@@ -81,25 +108,26 @@ export function createGeocoder(file: string, { fetchFn = fetch as Fetch, pauseMs
   return {
     /**
      * Koordinaten für die Namen, soweit bekannt. Unbekannte werden nachgeschlagen, höchstens maxPerCall pro Aufruf;
-     * die übrigen folgen beim nächsten Seitenaufruf.
+     * die übrigen folgen beim nächsten Seitenaufruf. near: Mittelpunkt der Fotos mit GPS, für mehrdeutige Namen.
      */
-    async locate(names: string[]): Promise<Map<string, Coords>> {
+    async locate(names: string[], near?: Coords): Promise<Map<string, Coords>> {
       const run = busy.then(async () => {
         const c = await load();
-        const due = (v: Cache[string] | undefined) => v === undefined || v === null || (!isCoords(v) && now() - v.miss > RETRY_MS);
+        const due = (v: Cache[string] | undefined) =>
+          v === undefined || v === null || (isCoords(v) ? v.v !== VERSION : now() - v.miss > RETRY_MS);
         const todo = [...new Set(names)].filter((n) => due(c[n])).slice(0, maxPerCall);
         let changed = false;
         for (const name of todo) {
-          const hit = await lookup(name);
+          const hit = await lookup(name, near);
           if (hit === undefined) break; // Dienste nicht erreichbar: später nochmals
-          c[name] = hit ?? { miss: now() };
+          c[name] = hit ? { ...hit, v: VERSION } : { miss: now() };
           changed = true;
         }
         if (changed) await save(c).catch((err: Error) => console.error("Orte konnten nicht gespeichert werden:", err.message));
         return new Map(
           names.flatMap((n) => {
             const v = c[n];
-            return isCoords(v) ? [[n, v] as const] : [];
+            return isCoords(v) ? [[n, { lat: v.lat, lon: v.lon }] as const] : [];
           }),
         );
       });

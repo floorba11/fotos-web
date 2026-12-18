@@ -46,4 +46,21 @@ describe("buildOverview", () => {
     ]);
     expect(o.withGps).toBe(1);
   });
+
+  it("gibt Orte mit gemittelter GPS-Position für die Karte", () => {
+    const o = buildOverview([
+      {
+        name: "Saison_26-27 – URE_D1_vs_Wolhusen_in_Schüpfheim",
+        photos: [
+          photo("a", { city: "Luzern", country: "Switzerland", lat: 47, lon: 8.2 }),
+          photo("b", { city: "Luzern", country: "Switzerland", lat: 47.1, lon: 8.4 }),
+          photo("c"),
+        ],
+      },
+    ]);
+    expect(o.placePoints).toEqual([
+      { label: "Luzern", count: 2, lat: 47.05, lon: expect.closeTo(8.3, 5) },
+      { label: "Schüpfheim", count: 1, lat: null, lon: null },
+    ]);
+  });
 });

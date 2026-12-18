@@ -55,7 +55,7 @@ describe("neue Zähler (Woche, Fotos, Athleten)", () => {
     await s.athlete("p1");
     await s.flush();
     const d = await createStatsStore(file).all();
-    expect(d.weeks["2026-W50"]).toEqual({ views: 2, zips: 1, photos: 0, athletes: 0 });
+    expect(d.weeks["2026-W50"]).toEqual({ views: 2, zips: 1, photos: 0, athletes: 0, photoViews: 0, albumZips: 0, athleteZips: 0 });
     expect(d.photoDownloads[A]).toBe(2);
     expect(d.athleteViews.p1).toBe(1);
   });
@@ -70,6 +70,17 @@ describe("neue Zähler (Woche, Fotos, Athleten)", () => {
     const d = await createStatsStore(file).all();
     expect(d.albums[A].views).toBe(1);
     expect(d).toMatchObject({ photoDownloads: {}, athleteViews: {}, weeks: {} });
+  });
+
+  it("ergänzt in alten Wochen die neueren Zähler mit 0 und zählt dort weiter", async () => {
+    const file = await tmp();
+    const s0 = createStatsStore(file);
+    await s0.add(A, "views");
+    await s0.flush();
+    await writeFile(file, JSON.stringify({ since: "2026-11-27T00:00:00Z", albums: {}, weeks: { "2026-W51": { views: 1, zips: 2, photos: 0, athletes: 3 } } }));
+    const s = createStatsStore(file);
+    await s.week("photoViews", new Date("2026-12-18T12:00:00Z"));
+    expect((await s.all()).weeks["2026-W51"]).toEqual({ views: 1, zips: 2, photos: 0, athletes: 3, photoViews: 1, albumZips: 0, athleteZips: 0 });
   });
 
   it("isoWeek: Montag bis Sonntag, Jahreswechsel nach ISO", () => {

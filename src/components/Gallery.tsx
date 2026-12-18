@@ -5,6 +5,7 @@ import { MAX_SELECTION, PHOTO_PARAM, photoLink, reportMailto } from "@/lib/photo
 import { showToast } from "@/lib/toast";
 import { useContact } from "./Contact";
 import { DownloadLink } from "./DownloadLink";
+import { reportView } from "./ViewBeacon";
 import "@/styles/gallery-extras.css";
 
 export type GalleryPhoto = { id: string; name: string; width: number; height: number };
@@ -37,6 +38,12 @@ export function Gallery({
 
   const step = useCallback((d: number) => setOpen((i) => (i === null ? i : (i + d + photos.length) % photos.length)), [photos.length]);
   const current = open === null ? null : photos[open];
+
+  // Statistik: jedes in der Grossansicht gezeigte Foto einmal pro Tab melden (auch beim Blättern)
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) reportView("foto", currentId);
+  }, [currentId]);
 
   // Direktlink: ?foto=<id> öffnet die Grossansicht dieses Fotos
   useEffect(() => {

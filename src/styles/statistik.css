@@ -250,3 +250,78 @@ td > .st-tag {
   font-size: 0.75rem;
   font-weight: 700;
 }
+/* kleine Zusatzzeile in einer Karte */
+.st-sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+/* Wochenverlauf: Zeile "vorher" und Totalzeile */
+.st-earlier td {
+  color: var(--text-secondary);
+}
+.st-table tfoot th,
+.st-table tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--border-color);
+}
+.st-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Wochenverlauf: Gruppenkopf "ZIPs" über alle / Album / Athlet */
+.st-weeks th.st-c {
+  text-align: center;
+}
+.st-weeks .st-group {
+  border-bottom: 1px solid var(--border-color);
+}
+.st-weeks .st-sub-th {
+  font-size: 0.7rem;
+}
+/* hervorgehobene Karte (Fotoaufrufe) */
+.st-card-hl {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.st-card-hl .st-num,
+.st-card-hl .st-label,
+.st-card-hl .st-sub {
+  color: var(--text-on-accent);
+}
+.st-weeks th.st-strong {
+  color: var(--accent);
+}
+/* Landkarte: wo die Fotos entstanden sind (Leaflet) */
+.st-map {
+  margin-bottom: 0.75rem;
+}
+.st-map-box {
+  height: clamp(320px, 55vw, 520px);
+  border-radius: calc(var(--radius-card) / 2);
+  overflow: hidden;
+  z-index: 0; /* Leaflet-Ebenen nicht über Kopfzeile und Menü */
+}
+.st-map-tip {
+  font-family: inherit;
+  font-size: 13px;
+  padding: 2px 6px;
+  color: var(--text-primary);
+}
+.st-map-tip b {
+  color: var(--accent);
+}
+.st-map-tip-fixed {
+  background: rgba(255, 255, 255, 0.85);
+  border: none;
+  box-shadow: none;
+}
+.st-map-tip-fixed::before {
+  display: none;
+}
+.st-map-more {
+  margin: 0.5rem 0 0;
+}

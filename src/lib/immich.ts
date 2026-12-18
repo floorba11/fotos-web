@@ -358,10 +358,13 @@ export type PhotoExif = {
   lens: string | null;
   city: string | null;
   country: string | null;
+  /** GPS aus den EXIF-Daten, falls vorhanden */
+  lat?: number | null;
+  lon?: number | null;
 };
 
 type RawExifAsset = RawAsset & {
-  exifInfo?: { make?: string | null; model?: string | null; lensModel?: string | null; city?: string | null; country?: string | null } | null;
+  exifInfo?: { make?: string | null; model?: string | null; lensModel?: string | null; city?: string | null; country?: string | null; latitude?: number | null; longitude?: number | null } | null;
 };
 
 /** EXIF der Fotos eines Albums; 10 Minuten zwischengespeichert, weil das bei vielen Fotos etwas dauert */
@@ -376,7 +379,7 @@ export function getAlbumExif(id: string): Promise<PhotoExif[]> {
       for (const a of res.assets.items) {
         if (a.type !== "IMAGE") continue;
         const e = a.exifInfo ?? {};
-        out.push({ id: a.id, make: e.make ?? null, model: e.model ?? null, lens: e.lensModel ?? null, city: e.city ?? null, country: e.country ?? null });
+        out.push({ id: a.id, make: e.make ?? null, model: e.model ?? null, lens: e.lensModel ?? null, city: e.city ?? null, country: e.country ?? null, lat: e.latitude ?? null, lon: e.longitude ?? null });
       }
       if (!res.assets.nextPage) break;
     }

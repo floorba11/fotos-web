@@ -6,6 +6,9 @@ import { parseAlbumTitle } from "./parseAlbumTitle";
 
 export type Tally = { label: string; count: number };
 
+/** Ort mit Anzahl Fotos; lat/lon = Mittel der GPS-Positionen dieser Fotos, sonst muss der Name nachgeschlagen werden */
+export type Place = Tally & { lat: number | null; lon: number | null };
+
 export type PhotoOverview = {
   total: number;
   albums: number;
@@ -13,6 +16,8 @@ export type PhotoOverview = {
   lenses: Tally[];
   combos: Tally[];
   places: Tally[];
+  /** dieselben Orte mit Koordinaten (für die Landkarte), ohne "Ohne Ortsangabe" */
+  placePoints: Place[];
   /** Fotos mit Ort aus GPS (EXIF); die übrigen nehmen den Spielort aus dem Albumnamen */
   withGps: number;
 };
@@ -79,6 +84,7 @@ export function buildOverview(albums: { name: string; location?: string | null; 
   const lenses = new Map<string, number>();
   const combos = new Map<string, number>();
   const places = new Map<string, number>();
+  const coords = new Map<string, { lat: number; lon: number; n: number }>();
   let withGps = 0;
 
   for (const album of albums) {
@@ -97,6 +103,10 @@ export function buildOverview(albums: { name: string; location?: string | null; 
       if (city || country) withGps++;
       const place = city ? (country && country !== "Switzerland" && country !== "Schweiz" ? `${city}, ${country}` : city) : country || spielort;
       bump(places, place || UNKNOWN_PLACE);
+      if (place && typeof p.lat === "number" && typeof p.lon === "number" && (p.lat || p.lon)) {
+        const c = coords.get(place) ?? { lat: 0, lon: 0, n: 0 };
+        coords.set(place, { lat: c.lat + p.lat, lon: c.lon + p.lon, n: c.n + 1 });
+      }
     }
   }
 
@@ -107,6 +117,12 @@ export function buildOverview(albums: { name: string; location?: string | null; 
     lenses: tally(lenses, UNKNOWN_LENS),
     combos: tally(combos),
     places: tally(places, UNKNOWN_PLACE),
+    placePoints: tally(places)
+      .filter((t) => t.label !== UNKNOWN_PLACE)
+      .map((t) => {
+        const c = coords.get(t.label);
+        return { ...t, lat: c ? c.lat / c.n : null, lon: c ? c.lon / c.n : null };
+      }),
     withGps,
   };
 }

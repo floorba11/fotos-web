@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/AdminNav";
+import { PhotoMap } from "@/components/PhotoMap";
 import { admin } from "@/lib/admin";
 import { albumInfo } from "@/lib/albumInfo";
 import { formatDate } from "@/lib/format";
+import { geocoder } from "@/lib/geocode";
 import { getAlbumExif, getAlbumPhotosRaw, getAllAlbums, getPeople, type Album } from "@/lib/immich";
-import { buildOverview, type PhotoOverview, type Tally } from "@/lib/photoStats";
+import { buildOverview, type PhotoOverview, type Place, type Tally } from "@/lib/photoStats";
 import { isoWeek, stats } from "@/lib/stats";
 import { weekTable } from "@/lib/weekTable";
 import "@/styles/statistik.css";
@@ -95,6 +97,13 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const [albums, data, settings] = await Promise.all([getAllAlbums(), stats.all(), admin.read()]);
   const infos = new Map(albums.map((a) => [a.id, albumInfo(a.name, a.id, settings.albums[a.id])]));
   const overview = await loadOverview(albums, new Map([...infos].map(([id, i]) => [id, i.location])));
+  // Orte ohne GPS (Spielort aus Albumname/Admin-Bereich) auf der Karte: Koordinaten einmalig nachschlagen
+  let mapPlaces: Place[] = overview?.placePoints ?? [];
+  const missing = mapPlaces.filter((p) => p.lat === null).map((p) => p.label);
+  if (missing.length) {
+    const found = await geocoder.locate(missing).catch(() => new Map<string, { lat: number; lon: number }>());
+    mapPlaces = mapPlaces.map((p) => (p.lat === null && found.has(p.label) ? { ...p, ...found.get(p.label)! } : p));
+  }
 
   const rows = albums.map((a) => {
     const s = data.albums[a.id] ?? { views: 0, zips: 0, photos: 0 };
@@ -324,6 +333,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <span className="st-label">Objektive</span>
             </div>
           </div>
+          {mapPlaces.length > 0 && <PhotoMap places={mapPlaces} />}
           <div className="st-panels">
             <BarList title="Kameras" items={overview.cameras} total={overview.total} />
             <BarList title="Objektive" items={overview.lenses} total={overview.total} />

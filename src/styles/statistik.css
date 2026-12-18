@@ -250,3 +250,25 @@ td > .st-tag {
   font-size: 0.75rem;
   font-weight: 700;
 }
+/* kleine Zusatzzeile in einer Karte */
+.st-sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+/* Wochenverlauf: Zeile "vorher" und Totalzeile */
+.st-earlier td {
+  color: var(--text-secondary);
+}
+.st-table tfoot th,
+.st-table tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--border-color);
+}
+.st-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -6,7 +6,8 @@ import { albumInfo } from "@/lib/albumInfo";
 import { formatDate } from "@/lib/format";
 import { getAlbumExif, getAlbumPhotosRaw, getAllAlbums, getPeople, type Album } from "@/lib/immich";
 import { buildOverview, type PhotoOverview, type Tally } from "@/lib/photoStats";
-import { isoWeek, stats, type WeekStats } from "@/lib/stats";
+import { isoWeek, stats } from "@/lib/stats";
+import { weekTable } from "@/lib/weekTable";
 import "@/styles/statistik.css";
 
 // Nur für Luc (Passwortschutz in src/proxy.ts)
@@ -38,20 +39,6 @@ async function loadOverview(albums: Album[], locations: Map<string, string | nul
 }
 
 const TOP = 8;
-
-/** die letzten n Kalenderwochen, älteste zuerst; erst ab der ersten gezählten Woche */
-function lastWeeks(weeks: Record<string, WeekStats>, n: number) {
-  const out: { key: string; label: string; w: WeekStats }[] = [];
-  const first = Object.keys(weeks).sort()[0]; // "2026-W50" sortiert richtig
-  if (!first) return out;
-  const now = Date.now();
-  for (let i = n - 1; i >= 0; i--) {
-    const key = isoWeek(new Date(now - i * 7 * 86_400_000));
-    if (key < first) continue;
-    out.push({ key, label: `KW ${Number(key.slice(6))}`, w: weeks[key] ?? { views: 0, zips: 0, photos: 0, athletes: 0 } });
-  }
-  return out;
-}
 
 /** Foto → Album (für Links), über alle Alben ausser "_"-Alben */
 async function photoAlbums(albums: Album[]): Promise<Map<string, Album>> {
@@ -142,8 +129,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const tagList = [...tagRows.values()].sort((a, b) => b.albums - a.albums || a.label.localeCompare(b.label, "de"));
 
   // neue Zähler (seit Dez. 2026): Wochenverlauf, meistgeladene Fotos, Athletenseiten
-  const weeks = lastWeeks(data.weeks, 12);
-  const weekMax = Math.max(1, ...weeks.map((w) => w.w.views + w.w.athletes));
   const topPhotos = Object.entries(data.photoDownloads)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 12);
@@ -160,6 +145,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const athleteTotal = athletes.reduce((t, a) => t + a.count, 0);
 
   const total = rows.reduce((t, r) => ({ views: t.views + r.views, zips: t.zips + r.zips, photos: t.photos + r.photos }), { views: 0, zips: 0, photos: 0 });
+  // Die Albumzähler laufen seit data.since, der Wochenverlauf erst seit Dez. 2026: "vorher" schliesst die Lücke
+  const { rows: weeks, sum: weekSum, earlier, since: weeksSince } = weekTable(data.weeks, total.views, 12);
+  const weekMax = Math.max(1, earlier.views, ...weeks.map((w) => w.w.views));
+  // der Wochenverlauf beginnt irgendwann in seiner ersten Woche (Update), darum nur die Woche nennen
+  const weeksFrom = weeksSince ? `KW ${Number(isoWeek(weeksSince).slice(6))}` : null;
 
   return (
     <>
@@ -175,16 +165,25 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       <div className="st-cards">
         <div className="st-card">
           <span className="st-num">{n(total.views)}</span>
-          <span className="st-label">Aufrufe</span>
+          <span className="st-label">Albumaufrufe</span>
         </div>
         <div className="st-card">
           <span className="st-num">{n(total.zips)}</span>
-          <span className="st-label">ZIP-Downloads</span>
+          <span className="st-label">ZIPs aus Alben</span>
+          {weeksFrom && <span className="st-sub">{n(weekSum.zips)} ZIPs insgesamt seit {weeksFrom}</span>}
         </div>
         <div className="st-card">
           <span className="st-num">{n(total.photos)}</span>
-          <span className="st-label">Einzelfotos geladen</span>
+          <span className="st-label">Einzelfotos aus Alben</span>
+          {weeksFrom && <span className="st-sub">{n(weekSum.photos)} insgesamt seit {weeksFrom}</span>}
         </div>
+        {weeksFrom && (
+          <div className="st-card">
+            <span className="st-num">{n(weekSum.athletes)}</span>
+            <span className="st-label">Athletenseiten</span>
+            <span className="st-sub">gezählt seit {weeksFrom}</span>
+          </div>
+        )}
       </div>
 
       <h2 className="st-h2 st-section">Verlauf pro Woche</h2>
@@ -197,33 +196,61 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <thead>
                 <tr>
                   <th scope="col">Woche</th>
-                  <th scope="col">Aufrufe (Alben + Athleten)</th>
-                  <th scope="col" className="st-r">Alben</th>
-                  <th scope="col" className="st-r">Athleten</th>
-                  <th scope="col" className="st-r">ZIP (alle)</th>
+                  <th scope="col" className="st-r">Albumaufrufe</th>
+                  <th scope="col">
+                    <span className="st-sr">Balken Albumaufrufe</span>
+                  </th>
+                  <th scope="col" className="st-r">Athletenseiten</th>
+                  <th scope="col" className="st-r">ZIPs (alle)</th>
                   <th scope="col" className="st-r">Einzelfotos (alle)</th>
                 </tr>
               </thead>
               <tbody>
+                {Object.values(earlier).some((v) => v > 0) && (
+                  <tr className="st-earlier">
+                    <td className="st-date">vorher</td>
+                    <td className="st-r st-strong">{n(earlier.views)}</td>
+                    <td className="st-week-bar">
+                      <span className="st-bar-track" aria-hidden="true">
+                        <span className="st-bar-fill" style={{ width: `${(earlier.views / weekMax) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="st-r">{earlier.athletes ? n(earlier.athletes) : "–"}</td>
+                    <td className="st-r">{earlier.zips ? n(earlier.zips) : "–"}</td>
+                    <td className="st-r">{earlier.photos ? n(earlier.photos) : "–"}</td>
+                  </tr>
+                )}
                 {weeks.map(({ key, label, w }) => (
                   <tr key={key}>
                     <td className="st-date">{label}</td>
+                    <td className="st-r st-strong">{n(w.views)}</td>
                     <td className="st-week-bar">
                       <span className="st-bar-track" aria-hidden="true">
-                        <span className="st-bar-fill" style={{ width: `${((w.views + w.athletes) / weekMax) * 100}%` }} />
+                        <span className="st-bar-fill" style={{ width: `${(w.views / weekMax) * 100}%` }} />
                       </span>
                     </td>
-                    <td className="st-r st-strong">{n(w.views)}</td>
                     <td className="st-r">{n(w.athletes)}</td>
                     <td className="st-r">{n(w.zips)}</td>
                     <td className="st-r">{n(w.photos)}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total</th>
+                  <td className="st-r st-strong">{n(total.views)}</td>
+                  <td />
+                  <td className="st-r">{n(weekSum.athletes)}</td>
+                  <td className="st-r">{n(weekSum.zips)}</td>
+                  <td className="st-r">{n(weekSum.photos)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
           <p className="st-note">
-            «alle» zählt auch Athletenseiten und Auswahl-ZIPs mit; die Zahlen oben und in der Albumliste nur Albumseiten.
+            Albumaufrufe werden seit {formatDate(data.since)} gezählt, der Wochenverlauf erst seit {weeksFrom}: «vorher» sind die Aufrufe davor, das
+            Total ist die Zahl oben in den Karten. Athletenseiten, ZIPs und Einzelfotos gibt es erst seit {weeksFrom}; «alle» heisst auch von Athletenseiten und
+            Auswahl-ZIPs, oben in den Karten stehen nur die aus Albumseiten.
           </p>
         </>
       )}

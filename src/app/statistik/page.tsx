@@ -149,7 +149,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const total = rows.reduce((t, r) => ({ views: t.views + r.views, zips: t.zips + r.zips, photos: t.photos + r.photos }), { views: 0, zips: 0, photos: 0 });
   // Die Albumzähler laufen seit data.since, der Wochenverlauf erst seit Dez. 2026: "vorher" schliesst die Lücke
   const { rows: weeks, sum: weekSum, earlier, since: weeksSince } = weekTable(data.weeks, total.views, 12);
-  const weekMax = Math.max(1, earlier.views, ...weeks.map((w) => w.w.views));
   // der Wochenverlauf beginnt irgendwann in seiner ersten Woche (Update), darum nur die Woche nennen
   const weeksFrom = weeksSince ? `KW ${Number(isoWeek(weeksSince).slice(6))}` : null;
 
@@ -165,17 +164,17 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       </header>
 
       <div className="st-cards">
-        <div className="st-card">
-          <span className="st-num">{n(total.views)}</span>
-          <span className="st-label">Albumaufrufe</span>
-        </div>
         {weeksFrom && (
-          <div className="st-card">
+          <div className="st-card st-card-hl">
             <span className="st-num">{n(weekSum.photoViews)}</span>
             <span className="st-label">Fotoaufrufe</span>
             <span className="st-sub">in der Grossansicht, neu seit Dez. 2026</span>
           </div>
         )}
+        <div className="st-card">
+          <span className="st-num">{n(total.views)}</span>
+          <span className="st-label">Albumaufrufe</span>
+        </div>
         {weeksFrom && (
           <div className="st-card">
             <span className="st-num">{n(weekSum.athletes)}</span>
@@ -207,14 +206,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                   <th scope="col" rowSpan={2}>
                     Woche
                   </th>
-                  <th scope="col" rowSpan={2} className="st-r">
+                  <th scope="col" rowSpan={2} className="st-r st-strong">
                     Fotoaufrufe
                   </th>
                   <th scope="col" rowSpan={2} className="st-r">
                     Albumaufrufe
-                  </th>
-                  <th scope="col" rowSpan={2}>
-                    <span className="st-sr">Balken Albumaufrufe</span>
                   </th>
                   <th scope="col" rowSpan={2} className="st-r">
                     Athletenseiten
@@ -236,13 +232,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                 {Object.values(earlier).some((v) => v > 0) && (
                   <tr className="st-earlier">
                     <td className="st-date">vorher</td>
-                    <td className="st-r">{dash(earlier.photoViews)}</td>
-                    <td className="st-r st-strong">{n(earlier.views)}</td>
-                    <td className="st-week-bar">
-                      <span className="st-bar-track" aria-hidden="true">
-                        <span className="st-bar-fill" style={{ width: `${(earlier.views / weekMax) * 100}%` }} />
-                      </span>
-                    </td>
+                    <td className="st-r st-strong">{dash(earlier.photoViews)}</td>
+                    <td className="st-r">{n(earlier.views)}</td>
                     <td className="st-r">{dash(earlier.athletes)}</td>
                     <td className="st-r">{dash(earlier.zips)}</td>
                     <td className="st-r">{dash(earlier.albumZips)}</td>
@@ -253,13 +244,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                 {weeks.map(({ key, label, w }) => (
                   <tr key={key}>
                     <td className="st-date">{label}</td>
-                    <td className="st-r">{n(w.photoViews)}</td>
-                    <td className="st-r st-strong">{n(w.views)}</td>
-                    <td className="st-week-bar">
-                      <span className="st-bar-track" aria-hidden="true">
-                        <span className="st-bar-fill" style={{ width: `${(w.views / weekMax) * 100}%` }} />
-                      </span>
-                    </td>
+                    <td className="st-r st-strong">{n(w.photoViews)}</td>
+                    <td className="st-r">{n(w.views)}</td>
                     <td className="st-r">{n(w.athletes)}</td>
                     <td className="st-r">{n(w.zips)}</td>
                     <td className="st-r">{n(w.albumZips)}</td>
@@ -271,9 +257,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
-                  <td className="st-r">{n(weekSum.photoViews)}</td>
-                  <td className="st-r st-strong">{n(total.views)}</td>
-                  <td />
+                  <td className="st-r st-strong">{n(weekSum.photoViews)}</td>
+                  <td className="st-r">{n(total.views)}</td>
                   <td className="st-r">{n(weekSum.athletes)}</td>
                   <td className="st-r">{n(weekSum.zips)}</td>
                   <td className="st-r">{n(weekSum.albumZips)}</td>

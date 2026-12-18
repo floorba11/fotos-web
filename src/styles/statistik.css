@@ -282,7 +282,16 @@ td > .st-tag {
 .st-weeks .st-sub-th {
   font-size: 0.7rem;
 }
-.st-weeks .st-week-bar {
-  min-width: 90px;
-  width: 22%;
+/* hervorgehobene Karte (Fotoaufrufe) */
+.st-card-hl {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.st-card-hl .st-num,
+.st-card-hl .st-label,
+.st-card-hl .st-sub {
+  color: var(--text-on-accent);
+}
+.st-weeks th.st-strong {
+  color: var(--accent);
 }

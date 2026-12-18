@@ -104,6 +104,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     const found = await geocoder.locate(missing).catch(() => new Map<string, { lat: number; lon: number }>());
     mapPlaces = mapPlaces.map((p) => (p.lat === null && found.has(p.label) ? { ...p, ...found.get(p.label)! } : p));
   }
+  const mapDots = mapPlaces.flatMap((p) => (p.lat !== null && p.lon !== null ? [{ label: p.label, count: p.count, lat: p.lat, lon: p.lon }] : []));
+  const unknown = mapPlaces.filter((p) => p.lat === null || p.lon === null);
+  const mapNotes = unknown.length ? [`Ort nicht gefunden: ${unknown.map((p) => `${p.label} ${n(p.count)}`).join(" · ")}.`] : [];
 
   const rows = albums.map((a) => {
     const s = data.albums[a.id] ?? { views: 0, zips: 0, photos: 0 };
@@ -333,7 +336,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <span className="st-label">Objektive</span>
             </div>
           </div>
-          {mapPlaces.length > 0 && <PhotoMap places={mapPlaces} />}
+          {mapDots.length > 0 && <PhotoMap places={mapDots} notes={mapNotes} />}
           <div className="st-panels">
             <BarList title="Kameras" items={overview.cameras} total={overview.total} />
             <BarList title="Objektive" items={overview.lenses} total={overview.total} />

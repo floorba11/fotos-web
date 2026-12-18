@@ -1,92 +1,97 @@
-import type { Place } from "@/lib/photoStats";
-import { MAP_HEIGHT, MAP_WIDTH, project, SWISS_OUTLINE } from "@/lib/swissMap";
+"use client";
+
+import "leaflet/dist/leaflet.css";
+import { useEffect, useRef } from "react";
+import { placeLabels } from "@/lib/mapLabels";
+
+export type MapPlace = { label: string; count: number; lat: number; lon: number };
 
 const n = (v: number) => v.toLocaleString("de-CH");
-const LABELS = 14;
-const FONT = 24;
-
-type Box = { x1: number; y1: number; x2: number; y2: number };
-const hits = (a: Box, b: Box) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+/** Schweiz: so öffnet sich die Karte */
+const SWISS: [[number, number], [number, number]] = [
+  [45.8, 5.95],
+  [47.81, 10.49],
+];
+const FONT = 13;
 
 /**
- * Beschriftungen ohne Überlappung: rechts, links, oben oder unten vom Punkt, die erste freie Stelle.
- * Findet sich keine, bleibt der Punkt ohne Beschriftung (Name und Zahl im Tooltip).
+ * Interaktive Landkarte (Leaflet, Kartenbild von OpenStreetMap/CARTO): ein Punkt pro Ort, Fläche ∝ Anzahl Fotos.
+ * Zoomen und verschieben wie bei jeder Online-Karte. Beschriftet werden die grössten Orte, die ohne Überlappung
+ * Platz haben; beim Hineinzoomen werden es mehr. Die Karte lädt nur Kartenbilder, die Fotos bleiben hier.
  */
-function placeLabels(dots: { label: string; count: number; x: number; y: number; r: number }[], blocked: Box[]) {
-  const taken: Box[] = [...blocked];
-  const out = new Map<string, { x: number; y: number; anchor: "start" | "end" | "middle" }>();
-  for (const d of dots.slice(0, LABELS)) {
-    const w = (d.label.length + String(d.count).length + 1) * FONT * 0.56;
-    const h = FONT;
-    const options = [
-      { x: d.x + d.r + 6, y: d.y + h / 3, anchor: "start" as const, box: { x1: d.x + d.r + 4, y1: d.y - h / 2, x2: d.x + d.r + 8 + w, y2: d.y + h / 2 } },
-      { x: d.x - d.r - 6, y: d.y + h / 3, anchor: "end" as const, box: { x1: d.x - d.r - 8 - w, y1: d.y - h / 2, x2: d.x - d.r - 4, y2: d.y + h / 2 } },
-      { x: d.x, y: d.y - d.r - 8, anchor: "middle" as const, box: { x1: d.x - w / 2, y1: d.y - d.r - 8 - h, x2: d.x + w / 2, y2: d.y - d.r - 4 } },
-      { x: d.x, y: d.y + d.r + h + 2, anchor: "middle" as const, box: { x1: d.x - w / 2, y1: d.y + d.r + 2, x2: d.x + w / 2, y2: d.y + d.r + h + 6 } },
-    ];
-    const free = options.find((o) => !taken.some((t) => hits(t, o.box)));
-    if (!free) continue;
-    taken.push(free.box);
-    out.set(d.label, free);
-  }
-  return out;
-}
+export function PhotoMap({ places, notes }: { places: MapPlace[]; notes: string[] }) {
+  const box = useRef<HTMLDivElement>(null);
 
-/** Landkarte der Schweiz: ein Punkt pro Ort, Fläche ∝ Anzahl Fotos, die grössten mit Name und Zahl */
-export function PhotoMap({ places }: { places: Place[] }) {
-  const located = places.filter((p) => p.lat !== null && p.lon !== null);
-  const onMap = located.flatMap((p) => {
-    const pt = project(p.lat!, p.lon!);
-    return pt ? [{ ...p, ...pt }] : [];
-  });
-  const outside = located.filter((p) => !onMap.some((m) => m.label === p.label));
-  const unknown = places.filter((p) => p.lat === null || p.lon === null);
-  const max = Math.max(1, ...onMap.map((p) => p.count));
-  // grosse Punkte zuerst zeichnen, damit kleine darüber sichtbar bleiben
-  const dots = [...onMap].sort((a, b) => b.count - a.count).map((p) => ({ ...p, r: 6 + 20 * Math.sqrt(p.count / max) }));
-  // Beschriftungen dürfen keine Punkte verdecken
-  const labels = placeLabels(
-    dots,
-    dots.map((d) => ({ x1: d.x - d.r, y1: d.y - d.r, x2: d.x + d.r, y2: d.y + d.r })),
-  );
+  useEffect(() => {
+    let map: import("leaflet").Map | null = null;
+    let cancelled = false;
+    void import("leaflet").then(({ default: L }) => {
+      if (cancelled || !box.current) return;
+      const accent = getComputedStyle(box.current).getPropertyValue("--accent").trim() || "#7a3b3b";
+      map = L.map(box.current, { zoomSnap: 0.5, minZoom: 5, maxZoom: 16 }).fitBounds(SWISS, { padding: [10, 10] });
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+        subdomains: "abcd",
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      }).addTo(map);
+
+      const max = Math.max(1, ...places.map((p) => p.count));
+      const sorted = [...places].sort((a, b) => b.count - a.count);
+      const markers = sorted.map((p) => {
+        const radius = 5 + 16 * Math.sqrt(p.count / max);
+        const m = L.circleMarker([p.lat, p.lon], { radius, color: "#fff", weight: 2, fillColor: accent, fillOpacity: 0.8 }).addTo(map!);
+        return { p, m, radius };
+      });
+
+      const text = (p: MapPlace) => {
+        const el = document.createElement("span");
+        el.textContent = `${p.label} `;
+        const b = document.createElement("b");
+        b.textContent = n(p.count);
+        el.append(b);
+        return el;
+      };
+
+      // Beschriftungen nach jedem Zoomen/Verschieben neu verteilen (in Bildschirmpixeln)
+      const relabel = () => {
+        if (!map) return;
+        const size = map.getSize();
+        const dots = markers.map(({ p, radius }) => {
+          const pt = map!.latLngToContainerPoint([p.lat, p.lon]);
+          return { label: p.label, count: p.count, x: pt.x, y: pt.y, r: radius };
+        });
+        const labels = placeLabels(dots, FONT, 40, { x1: 0, y1: 0, x2: size.x, y2: size.y });
+        for (const [i, { p, m, radius }] of markers.entries()) {
+          m.unbindTooltip();
+          const l = labels.get(p.label);
+          if (!l) {
+            m.bindTooltip(text(p), { direction: "top", offset: [0, -radius], className: "st-map-tip" });
+            continue;
+          }
+          const dir = l.anchor === "start" ? "right" : l.anchor === "end" ? "left" : l.y < dots[i].y ? "top" : "bottom";
+          const offset: [number, number] = dir === "right" ? [radius, 0] : dir === "left" ? [-radius, 0] : dir === "top" ? [0, -radius] : [0, radius];
+          m.bindTooltip(text(p), { permanent: true, direction: dir, offset, className: "st-map-tip st-map-tip-fixed" }).openTooltip();
+        }
+      };
+      map.on("zoomend moveend", relabel);
+      relabel();
+    });
+    return () => {
+      cancelled = true;
+      map?.remove();
+    };
+  }, [places]);
 
   return (
     <section className="st-panel st-map">
       <h2 className="st-h2">Wo die Fotos entstanden sind</h2>
-      <svg viewBox={`-40 -20 ${MAP_WIDTH + 80} ${MAP_HEIGHT + 40}`} role="img" aria-label="Karte der Schweiz mit der Anzahl Fotos pro Ort">
-        <path d={SWISS_OUTLINE} className="st-map-land" />
-        {dots.map((p) => (
-          <circle key={p.label} cx={p.x} cy={p.y} r={p.r} className="st-map-dot">
-            <title>{`${p.label}: ${n(p.count)} Fotos`}</title>
-          </circle>
+      <div ref={box} className="st-map-box" role="region" aria-label="Karte mit der Anzahl Fotos pro Ort" />
+      <p className="st-note st-map-more">
+        Zoomen mit Mausrad, zwei Fingern oder +/−; ziehen zum Verschieben. Kleine Orte ohne Beschriftung zeigen Name und Zahl, wenn du darauf zeigst.
+        {notes.map((t) => (
+          <span key={t}> {t}</span>
         ))}
-        {dots.map((p) => {
-          const l = labels.get(p.label);
-          return (
-            l && (
-              <text key={p.label} x={l.x} y={l.y} textAnchor={l.anchor} className="st-map-label" aria-hidden="true">
-                {p.label} <tspan className="st-map-count">{n(p.count)}</tspan>
-              </text>
-            )
-          );
-        })}
-      </svg>
-      {(outside.length > 0 || unknown.length > 0 || dots.length > labels.size) && (
-        <p className="st-note st-map-more">
-          {outside.length > 0 && <>Ausserhalb der Schweiz: {outside.map((p) => `${p.label} ${n(p.count)}`).join(" · ")}. </>}
-          {dots.length > labels.size && (
-            <>
-              Zu eng für eine Beschriftung:{" "}
-              {dots
-                .filter((d) => !labels.has(d.label))
-                .map((d) => `${d.label} ${n(d.count)}`)
-                .join(" · ")}
-              .{" "}
-            </>
-          )}
-          {unknown.length > 0 && <>Ort nicht gefunden: {unknown.map((p) => `${p.label} ${n(p.count)}`).join(" · ")}.</>}
-        </p>
-      )}
+      </p>
     </section>
   );
 }

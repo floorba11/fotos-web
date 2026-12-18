@@ -295,39 +295,32 @@ td > .st-tag {
 .st-weeks th.st-strong {
   color: var(--accent);
 }
-/* Landkarte: wo die Fotos entstanden sind */
+/* Landkarte: wo die Fotos entstanden sind (Leaflet) */
 .st-map {
   margin-bottom: 0.75rem;
 }
-.st-map svg {
-  max-width: 900px;
-  margin: 0 auto;
-  display: block;
-  width: 100%;
-  height: auto;
+.st-map-box {
+  height: clamp(320px, 55vw, 520px);
+  border-radius: calc(var(--radius-card) / 2);
+  overflow: hidden;
+  z-index: 0; /* Leaflet-Ebenen nicht über Kopfzeile und Menü */
 }
-.st-map-land {
-  fill: var(--bg-subtle);
-  stroke: var(--border-color);
-  stroke-width: 2;
+.st-map-tip {
+  font-family: inherit;
+  font-size: 13px;
+  padding: 2px 6px;
+  color: var(--text-primary);
 }
-.st-map-dot {
-  fill: var(--accent);
-  fill-opacity: 0.75;
-  stroke: var(--bg-surface);
-  stroke-width: 2;
+.st-map-tip b {
+  color: var(--accent);
 }
-.st-map-label {
-  font-size: 24px;
-  fill: var(--text-primary);
-  paint-order: stroke;
-  stroke: var(--bg-surface);
-  stroke-width: 5px;
-  stroke-linejoin: round;
+.st-map-tip-fixed {
+  background: rgba(255, 255, 255, 0.85);
+  border: none;
+  box-shadow: none;
 }
-.st-map-count {
-  font-weight: 700;
-  fill: var(--accent);
+.st-map-tip-fixed::before {
+  display: none;
 }
 .st-map-more {
   margin: 0.5rem 0 0;

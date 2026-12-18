@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createGeocoder } from "../src/lib/geocode";
-import { project } from "../src/lib/swissMap";
 
 const tmp = async () => join(await mkdtemp(join(tmpdir(), "geo-")), "orte.json");
 const reply = (hits: unknown[]) => new Response(JSON.stringify(hits), { status: 200 });
@@ -34,12 +33,5 @@ describe("createGeocoder", () => {
     const geo = createGeocoder(await tmp(), { fetchFn: async () => reply([{ lat: "47", lon: "8" }]), pauseMs: 0, maxPerCall: 2 });
     expect((await geo.locate(["A", "B", "C"])).size).toBe(2);
     expect((await geo.locate(["A", "B", "C"])).size).toBe(3);
-  });
-});
-
-describe("project", () => {
-  it("legt Schweizer Orte auf die Karte, ferne Orte nicht", () => {
-    expect(project(46.95, 7.45)).not.toBeNull();
-    expect(project(48.86, 2.35)).toBeNull(); // Paris
   });
 });

@@ -24,6 +24,12 @@ export type WeekStats = {
   photos: number;
   /** Aufrufe von Athletenseiten */
   athletes: number;
+  /** Fotos in der Grossansicht angeschaut (pro Foto und Browser-Tab einmal), seit Dez. 2026 (PR 23) */
+  photoViews: number;
+  /** davon ZIPs, die einem Album zählen (wie die Albumliste: ganzes Album oder Auswahl nur aus diesem Album), seit Dez. 2026 (PR 23) */
+  albumZips: number;
+  /** davon ZIPs von Athletenseiten (Athlet oder Athlet + Partner), seit Dez. 2026 (PR 23) */
+  athleteZips: number;
 };
 
 export type WeekKind = keyof WeekStats;
@@ -41,7 +47,7 @@ export type StatsData = {
 export type StatKind = keyof AlbumStats;
 
 const empty = (): AlbumStats => ({ views: 0, zips: 0, photos: 0 });
-const emptyWeek = (): WeekStats => ({ views: 0, zips: 0, photos: 0, athletes: 0 });
+export const emptyWeek = (): WeekStats => ({ views: 0, zips: 0, photos: 0, athletes: 0, photoViews: 0, albumZips: 0, athleteZips: 0 });
 
 /** ISO-Kalenderwoche, z.B. "2026-W50" (Woche beginnt am Montag; die Woche gehört zum Jahr ihres Donnerstags) */
 export function isoWeek(date: Date): string {
@@ -78,7 +84,8 @@ export function createStatsStore(file: string, { flushMs = 10_000 } = {}) {
           albums: parsed.albums ?? {},
           photoDownloads: parsed.photoDownloads ?? {},
           athleteViews: parsed.athleteViews ?? {},
-          weeks: parsed.weeks ?? {},
+          // ältere Wochen kennen die neueren Zähler nicht: dort mit 0 beginnen
+          weeks: Object.fromEntries(Object.entries(parsed.weeks ?? {}).map(([k, w]) => [k, { ...emptyWeek(), ...w }])),
         };
       })
       .catch((err: NodeJS.ErrnoException) => {
@@ -179,9 +186,11 @@ if (!g.__fotosStatsExit) {
 export function count(albumId: string, kind: StatKind, request: Request): void {
   if (isBot(request.headers.get("user-agent"))) return;
   stats.add(albumId, kind).catch(() => {});
+  // damit "ZIPs Album" im Wochenverlauf genau dasselbe zählt wie die Albumliste
+  if (kind === "zips") stats.week("albumZips").catch(() => {});
 }
 
-/** Wochenverlauf: Albumaufruf, ZIP (jede Art), Einzelfoto (jede Art), Athletenseite */
+/** Wochenverlauf: Albumaufruf, ZIP (jede Art), ZIP einer Athletenseite, Foto in der Grossansicht */
 export function countWeek(kind: WeekKind, request: Request): void {
   if (isBot(request.headers.get("user-agent"))) return;
   stats.week(kind).catch(() => {});

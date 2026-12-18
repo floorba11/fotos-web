@@ -33,8 +33,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ kind: strin
     photos.map((p) => p.id),
     title,
     () => {
-      // Album-ZIPs zählen fürs Album, alle ZIPs für den Wochenverlauf
+      // Album-ZIPs zählen fürs Album, Athleten-ZIPs extra, alle ZIPs für den Wochenverlauf
       if (kind === "album") count(id, "zips", request);
+      else countWeek("athleteZips", request);
       countWeek("zips", request);
     },
   );

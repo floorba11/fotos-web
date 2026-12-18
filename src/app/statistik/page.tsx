@@ -22,6 +22,8 @@ const SORTS = {
 type Sort = keyof typeof SORTS;
 
 const n = (v: number) => v.toLocaleString("de-CH");
+/** vor dem Zählbeginn gibt es keine Zahl, nicht 0 */
+const dash = (v: number) => (v ? n(v) : "–");
 
 /** EXIF aller sichtbaren Alben, höchstens 4 gleichzeitig (Immich läuft auf einem kleinen Server) */
 async function loadOverview(albums: Album[], locations: Map<string, string | null>): Promise<PhotoOverview | null> {
@@ -167,6 +169,20 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <span className="st-num">{n(total.views)}</span>
           <span className="st-label">Albumaufrufe</span>
         </div>
+        {weeksFrom && (
+          <div className="st-card">
+            <span className="st-num">{n(weekSum.photoViews)}</span>
+            <span className="st-label">Fotoaufrufe</span>
+            <span className="st-sub">in der Grossansicht, neu seit Dez. 2026</span>
+          </div>
+        )}
+        {weeksFrom && (
+          <div className="st-card">
+            <span className="st-num">{n(weekSum.athletes)}</span>
+            <span className="st-label">Athletenseiten</span>
+            <span className="st-sub">gezählt seit {weeksFrom}</span>
+          </div>
+        )}
         <div className="st-card">
           <span className="st-num">{n(total.zips)}</span>
           <span className="st-label">ZIPs aus Alben</span>
@@ -177,13 +193,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <span className="st-label">Einzelfotos aus Alben</span>
           {weeksFrom && <span className="st-sub">{n(weekSum.photos)} insgesamt seit {weeksFrom}</span>}
         </div>
-        {weeksFrom && (
-          <div className="st-card">
-            <span className="st-num">{n(weekSum.athletes)}</span>
-            <span className="st-label">Athletenseiten</span>
-            <span className="st-sub">gezählt seit {weeksFrom}</span>
-          </div>
-        )}
       </div>
 
       <h2 className="st-h2 st-section">Verlauf pro Woche</h2>
@@ -192,37 +201,59 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       ) : (
         <>
           <div className="st-scroll">
-            <table className="st-table">
+            <table className="st-table st-weeks">
               <thead>
                 <tr>
-                  <th scope="col">Woche</th>
-                  <th scope="col" className="st-r">Albumaufrufe</th>
-                  <th scope="col">
+                  <th scope="col" rowSpan={2}>
+                    Woche
+                  </th>
+                  <th scope="col" rowSpan={2} className="st-r">
+                    Fotoaufrufe
+                  </th>
+                  <th scope="col" rowSpan={2} className="st-r">
+                    Albumaufrufe
+                  </th>
+                  <th scope="col" rowSpan={2}>
                     <span className="st-sr">Balken Albumaufrufe</span>
                   </th>
-                  <th scope="col" className="st-r">Athletenseiten</th>
-                  <th scope="col" className="st-r">ZIPs (alle)</th>
-                  <th scope="col" className="st-r">Einzelfotos (alle)</th>
+                  <th scope="col" rowSpan={2} className="st-r">
+                    Athletenseiten
+                  </th>
+                  <th scope="colgroup" colSpan={3} className="st-c st-group">
+                    ZIPs
+                  </th>
+                  <th scope="col" rowSpan={2} className="st-r">
+                    Einzelfotos (alle)
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="col" className="st-r st-sub-th">alle</th>
+                  <th scope="col" className="st-r st-sub-th">Album</th>
+                  <th scope="col" className="st-r st-sub-th">Athlet</th>
                 </tr>
               </thead>
               <tbody>
                 {Object.values(earlier).some((v) => v > 0) && (
                   <tr className="st-earlier">
                     <td className="st-date">vorher</td>
+                    <td className="st-r">{dash(earlier.photoViews)}</td>
                     <td className="st-r st-strong">{n(earlier.views)}</td>
                     <td className="st-week-bar">
                       <span className="st-bar-track" aria-hidden="true">
                         <span className="st-bar-fill" style={{ width: `${(earlier.views / weekMax) * 100}%` }} />
                       </span>
                     </td>
-                    <td className="st-r">{earlier.athletes ? n(earlier.athletes) : "–"}</td>
-                    <td className="st-r">{earlier.zips ? n(earlier.zips) : "–"}</td>
-                    <td className="st-r">{earlier.photos ? n(earlier.photos) : "–"}</td>
+                    <td className="st-r">{dash(earlier.athletes)}</td>
+                    <td className="st-r">{dash(earlier.zips)}</td>
+                    <td className="st-r">{dash(earlier.albumZips)}</td>
+                    <td className="st-r">{dash(earlier.athleteZips)}</td>
+                    <td className="st-r">{dash(earlier.photos)}</td>
                   </tr>
                 )}
                 {weeks.map(({ key, label, w }) => (
                   <tr key={key}>
                     <td className="st-date">{label}</td>
+                    <td className="st-r">{n(w.photoViews)}</td>
                     <td className="st-r st-strong">{n(w.views)}</td>
                     <td className="st-week-bar">
                       <span className="st-bar-track" aria-hidden="true">
@@ -231,6 +262,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="st-r">{n(w.athletes)}</td>
                     <td className="st-r">{n(w.zips)}</td>
+                    <td className="st-r">{n(w.albumZips)}</td>
+                    <td className="st-r">{n(w.athleteZips)}</td>
                     <td className="st-r">{n(w.photos)}</td>
                   </tr>
                 ))}
@@ -238,10 +271,13 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
+                  <td className="st-r">{n(weekSum.photoViews)}</td>
                   <td className="st-r st-strong">{n(total.views)}</td>
                   <td />
                   <td className="st-r">{n(weekSum.athletes)}</td>
                   <td className="st-r">{n(weekSum.zips)}</td>
+                  <td className="st-r">{n(weekSum.albumZips)}</td>
+                  <td className="st-r">{n(weekSum.athleteZips)}</td>
                   <td className="st-r">{n(weekSum.photos)}</td>
                 </tr>
               </tfoot>
@@ -249,8 +285,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           </div>
           <p className="st-note">
             Albumaufrufe werden seit {formatDate(data.since)} gezählt, der Wochenverlauf erst seit {weeksFrom}: «vorher» sind die Aufrufe davor, das
-            Total ist die Zahl oben in den Karten. Athletenseiten, ZIPs und Einzelfotos gibt es erst seit {weeksFrom}; «alle» heisst auch von Athletenseiten und
-            Auswahl-ZIPs, oben in den Karten stehen nur die aus Albumseiten.
+            Total ist die Zahl oben in den Karten. Athletenseiten, ZIPs (alle) und Einzelfotos gibt es seit {weeksFrom}, Fotoaufrufe und die Aufteilung
+            der ZIPs erst seit dem Update vom Dez. 2026 (in den Wochen davor ergeben Album + Athlet darum weniger als «alle»). «alle» heisst auch Auswahl-ZIPs; ein Aufruf zählt
+            einmal pro Browser-Tab, ein Download jedes Mal.
           </p>
         </>
       )}

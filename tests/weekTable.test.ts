@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isoWeek } from "../src/lib/stats";
+import { emptyWeek, isoWeek } from "../src/lib/stats";
 import { weekStart, weekTable } from "../src/lib/weekTable";
 
-const w = (views: number, athletes = 0, zips = 0, photos = 0) => ({ views, athletes, zips, photos });
+const w = (views: number, athletes = 0, zips = 0, photos = 0) => ({ ...emptyWeek(), views, athletes, zips, photos });
 
 describe("weekStart", () => {
   it("gibt den Montag der ISO-Woche", () => {

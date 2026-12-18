@@ -1,8 +1,8 @@
-import { isoWeek, type WeekStats } from "./stats";
+import { emptyWeek, isoWeek, type WeekStats } from "./stats";
 
 export type WeekRow = { key: string; label: string; w: WeekStats };
 
-const zero = (): WeekStats => ({ views: 0, zips: 0, photos: 0, athletes: 0 });
+const zero = emptyWeek;
 
 /** "2026-W50" → Montag dieser Woche (UTC) */
 export function weekStart(key: string): Date {

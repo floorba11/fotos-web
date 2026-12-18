@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createGeocoder } from "../src/lib/geocode";
+import { createGeocoder, pick } from "../src/lib/geocode";
 
 const tmp = async () => join(await mkdtemp(join(tmpdir(), "geo-")), "orte.json");
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -37,7 +37,7 @@ describe("createGeocoder", () => {
     const before = calls;
     await geo.locate(["Paris", "Nirgendwo"]);
     expect(calls).toBe(before); // beides gemerkt, auch «nicht gefunden»
-    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ Paris: { lat: 48.85, lon: 2.35 }, Nirgendwo: { miss: 1000 } });
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ Paris: { lat: 48.85, lon: 2.35, v: 2 }, Nirgendwo: { miss: 1000 } });
   });
 
   it("versucht «nicht gefunden» aus alten Dateien sofort und sonst nach einer Woche nochmals", async () => {
@@ -56,5 +56,26 @@ describe("createGeocoder", () => {
     const geo = createGeocoder(await tmp(), { fetchFn: async () => topo(47, 8), pauseMs: 0, maxPerCall: 2 });
     expect((await geo.locate(["A", "B", "C"])).size).toBe(2);
     expect((await geo.locate(["A", "B", "C"])).size).toBe(3);
+  });
+});
+
+describe("gleiche Ortsnamen", () => {
+  const LU = { lat: 47.13, lon: 8.32, label: "<b>Eschenbach (LU)</b>" };
+  const SG = { lat: 47.24, lon: 8.92, label: "<b>Eschenbach (SG)</b>" };
+  const near = { lat: 47.05, lon: 8.1 }; // Mitte der übrigen Fotos (Luzern)
+
+  it("nimmt den Ort nahe bei den übrigen Fotos und bevorzugt den genauen Namen", () => {
+    expect(pick([SG, LU], "Eschenbach", near)).toBe(LU);
+    expect(pick([SG, LU], "Eschenbach")).toBe(SG);
+    const other = { lat: 47.05, lon: 8.1, label: "<b>Eschenbachstrasse</b>" };
+    expect(pick([other, SG], "Eschenbach", near)).toBe(SG);
+  });
+
+  it("sucht ältere Einträge neu, mit dem Mittelpunkt der Fotos", async () => {
+    const file = await tmp();
+    await writeFile(file, JSON.stringify({ Eschenbach: { lat: SG.lat, lon: SG.lon } }));
+    const fetchFn = async (url: string) => (url.includes("gg25") ? json({ results: [{ attrs: SG }, { attrs: LU }] }) : json({ results: [] }));
+    const geo = createGeocoder(file, { fetchFn, pauseMs: 0 });
+    expect((await geo.locate(["Eschenbach"], near)).get("Eschenbach")).toEqual({ lat: LU.lat, lon: LU.lon });
   });
 });

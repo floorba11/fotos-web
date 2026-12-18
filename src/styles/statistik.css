@@ -314,12 +314,18 @@ td > .st-tag {
 .st-map-tip b {
   color: var(--accent);
 }
-.st-map-tip-fixed {
+/* Kartenbild ruhiger, damit die Punkte hervorstechen */
+.st-map-box .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.85) brightness(1.08);
+}
+/* Leaflet-CSS wird nach diesem geladen: darum mit .leaflet-tooltip davor */
+.leaflet-tooltip.st-map-tip-fixed {
   background: rgba(255, 255, 255, 0.85);
   border: none;
   box-shadow: none;
+  padding: 0 4px;
 }
-.st-map-tip-fixed::before {
+.leaflet-tooltip.st-map-tip-fixed::before {
   display: none;
 }
 .st-map-more {

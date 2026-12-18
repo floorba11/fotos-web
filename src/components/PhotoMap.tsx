@@ -15,7 +15,7 @@ const SWISS: [[number, number], [number, number]] = [
 const FONT = 13;
 
 /**
- * Interaktive Landkarte (Leaflet, Kartenbild von OpenStreetMap/CARTO): ein Punkt pro Ort, Fläche ∝ Anzahl Fotos.
+ * Interaktive Landkarte (Leaflet, Kartenbild von OpenStreetMap): ein Punkt pro Ort, Fläche ∝ Anzahl Fotos.
  * Zoomen und verschieben wie bei jeder Online-Karte. Beschriftet werden die grössten Orte, die ohne Überlappung
  * Platz haben; beim Hineinzoomen werden es mehr. Die Karte lädt nur Kartenbilder, die Fotos bleiben hier.
  */
@@ -29,10 +29,11 @@ export function PhotoMap({ places, notes }: { places: MapPlace[]; notes: string[
       if (cancelled || !box.current) return;
       const accent = getComputedStyle(box.current).getPropertyValue("--accent").trim() || "#7a3b3b";
       map = L.map(box.current, { zoomSnap: 0.5, minZoom: 5, maxZoom: 16 }).fitBounds(SWISS, { padding: [10, 10] });
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-        subdomains: "abcd",
+      // OpenStreetMap verlangt einen Referer: nur die Adresse der Website mitschicken, nie den Pfad
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        referrerPolicy: "strict-origin-when-cross-origin",
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
 
       const max = Math.max(1, ...places.map((p) => p.count));

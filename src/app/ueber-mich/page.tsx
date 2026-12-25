@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Gallery } from "@/components/Gallery";
 import { about } from "@/lib/about";
-import { getHighlights } from "@/lib/immich";
+import { APERTURE } from "@/lib/aperture";
+import { isOtherAlbum } from "@/lib/format";
+import { getAlbums, getHighlights, getPeople } from "@/lib/immich";
 import "@/styles/about.css";
 
 export const dynamic = "force-dynamic";
@@ -10,32 +12,67 @@ export const metadata: Metadata = { title: "Über mich" };
 
 const PORTFOLIO_SIZE = 8;
 
+/** Zahlen aus den sichtbaren Spielalben, damit sie ohne Pflege aktuell bleiben */
+async function getFacts() {
+  const [albums, people] = await Promise.all([getAlbums(), getPeople()]);
+  const games = albums.filter((a) => !isOtherAlbum(a.name));
+  return [
+    { label: "Spiele", value: games.length },
+    { label: "Fotos", value: games.reduce((sum, a) => sum + a.count, 0) },
+    { label: "Athletinnen und Athleten", value: people.length },
+  ].filter((f) => f.value > 1);
+}
+
 export default async function About() {
-  // Portfolio ist optional: ohne Favoriten oder ohne Immich bleiben Text und Kontakt trotzdem erreichbar
-  const photos = (await getHighlights().catch(() => [])).slice(0, PORTFOLIO_SIZE).map((h) => h.photo);
+  // Zahlen und Portfolio sind optional: ohne Immich bleiben Text und Kontakt trotzdem erreichbar
+  const [facts, highlights] = await Promise.all([getFacts().catch(() => []), getHighlights().catch(() => [])]);
+  const photos = highlights.slice(0, PORTFOLIO_SIZE).map((h) => h.photo);
   const contact = process.env.CONTACT_EMAIL;
 
   return (
     <>
-      <section className="hero small">
-        <p className="eyebrow">Über mich</p>
-        <h1>Luc Maradan</h1>
-        <p className="lead">{about.intro}</p>
+      <section className="ab-intro">
+        {about.photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="ab-photo" src={about.photo} alt="Luc Maradan" />
+        ) : (
+          <div className="ab-photo ab-photo-empty">
+            <svg viewBox="0 0 32 32" aria-hidden>
+              <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              <path d={APERTURE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            <span>Foto folgt</span>
+          </div>
+        )}
+        <div className="ab-intro-text">
+          <p className="eyebrow">Über mich</p>
+          <h1>Luc Maradan</h1>
+          {about.intro.map((text) => (
+            <p key={text} className="lead">
+              {text}
+            </p>
+          ))}
+          <div className="ab-actions">
+            <Link className="btn" href="/">
+              Spiele ansehen
+            </Link>
+            <a className="btn-ghost" href="#kontakt">
+              Kontakt
+            </a>
+          </div>
+        </div>
       </section>
 
-      <section aria-labelledby="angebot">
-        <h2 id="angebot" className="section">
-          Angebot
-        </h2>
-        <ul className="ab-offers">
-          {about.offers.map((o) => (
-            <li key={o.title}>
-              <h3>{o.title}</h3>
-              <p>{o.text}</p>
-            </li>
+      {facts.length > 0 && (
+        <dl className="ab-facts" aria-label="Diese Seite in Zahlen">
+          {facts.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value.toLocaleString("de-CH")}</dd>
+            </div>
           ))}
-        </ul>
-      </section>
+        </dl>
+      )}
 
       {photos.length > 0 && (
         <section aria-labelledby="portfolio">
@@ -51,14 +88,57 @@ export default async function About() {
         </section>
       )}
 
-      <section aria-labelledby="kontakt">
-        <h2 id="kontakt" className="section">
-          Kontakt
+      <section aria-labelledby="fragen">
+        <h2 id="fragen" className="section">
+          Fragen zu den Spielfotos
         </h2>
-        <p className="ab-contact-text">Interesse an Spielerporträts oder einem Mannschaftsbild? Schreib mir.</p>
-        <div className="ab-contact">
+        <div className="ab-faq">
+          <div>
+            <h3>Was kosten die Fotos?</h3>
+            <p>Nichts. Du kannst alle Fotos auf dieser Seite gratis in voller Auflösung herunterladen.</p>
+          </div>
+          <div>
+            <h3>Darf ich sie posten?</h3>
+            <p>Ja. Markiere dabei @floorba11 oder schreib «Foto: Luc Maradan» dazu.</p>
+          </div>
+          <div>
+            <h3>Wie finde ich Fotos von mir?</h3>
+            <p>
+              Such unter <Link href="/spieler">Athleten</Link> deinen Namen. Dort sind deine Fotos aus allen Spielen gesammelt.
+            </p>
+          </div>
+          <div>
+            <h3>Kann ein Foto von mir weg?</h3>
+            <p>Ja. {contact ? "Öffne das Foto und tippe auf «Melden», oder schreib mir direkt." : "Schreib mir direkt."}</p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="angebot">
+        <h2 id="angebot" className="section">
+          Auch auf Anfrage
+        </h2>
+        <p className="ab-offers-lead">Neben den Spielfotos mache ich Porträts und Mannschaftsbilder. Jeder Auftrag ist anders, darum besprechen wir das direkt.</p>
+        <ul className="ab-offers">
+          {about.offers.map((o) => (
+            <li key={o.title}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {o.image && <img src={o.image} alt="" loading="lazy" />}
+              <div>
+                <h3>{o.title}</h3>
+                <p>{o.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="ab-contact" aria-labelledby="kontakt">
+        <h2 id="kontakt">Kontakt</h2>
+        <p>Hast du eine Frage zu den Fotos oder eine Idee? Schreib mir.</p>
+        <div className="ab-actions">
           {contact && (
-            <a className="btn" href={`mailto:${contact}?subject=${encodeURIComponent("Anfrage Fotos")}`}>
+            <a className="btn" href={`mailto:${contact}`}>
               {contact}
             </a>
           )}

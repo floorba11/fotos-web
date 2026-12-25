@@ -71,7 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <FairplayBanner />
             <p className="foot-brand">© {new Date().getFullYear()} floorba11 · Luc Maradan Fotografie</p>
             <p>
-              <Link href="/ueber-mich">Über mich, Angebot und Kontakt</Link>
+              <Link href="/ueber-mich">Über mich und Kontakt</Link>
             </p>
             {contact && (
               <p>

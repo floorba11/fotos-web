@@ -3,13 +3,19 @@ import { AlbumBrowser } from "@/components/AlbumBrowser";
 import { albumCards } from "@/lib/cards";
 import { isOtherAlbum } from "@/lib/format";
 import { admin } from "@/lib/admin";
-import { getAlbums, getGamePhotoAlbums, pickHeroPhotoId } from "@/lib/immich";
+import { getAlbums, getGamePhotoAlbums, getPeople, pickHeroPhotoId } from "@/lib/immich";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   // Titelbild ist optional: ohne Favoriten bleibt die Startseite trotzdem nutzbar
-  const [all, random, settings] = await Promise.all([getAlbums(), pickHeroPhotoId().catch(() => null), admin.read()]);
+  const [all, random, settings, players] = await Promise.all([
+    getAlbums(),
+    pickHeroPhotoId().catch(() => null),
+    admin.read(),
+    // für die Suche; fällt das aus, findet sie einfach nur Spiele
+    getPeople().catch(() => []),
+  ]);
   // im Admin-Bereich fest gewähltes Titelbild, solange es in einem sichtbaren Spielalbum liegt
   const fixed = settings.site.heroId;
   const hero = fixed && (await getGamePhotoAlbums().catch(() => null))?.has(fixed) ? fixed : random;
@@ -40,7 +46,7 @@ export default async function Home() {
           </h1>
         </div>
       </section>
-      {albums.length ? <AlbumBrowser cards={cards} /> : <p className="empty">Noch keine Alben. Sobald die ersten Spiele hochgeladen sind, erscheinen sie hier.</p>}
+      {albums.length ? <AlbumBrowser cards={cards} players={players} /> : <p className="empty">Noch keine Alben. Sobald die ersten Spiele hochgeladen sind, erscheinen sie hier.</p>}
     </>
   );
 }

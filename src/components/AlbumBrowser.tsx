@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { groupBySeason } from "@/lib/format";
 import { isNewSince, rememberVisit } from "@/lib/lastVisit";
 import type { AlbumTag } from "@/lib/parseAlbumTitle";
+import "@/styles/search.css";
+import { matchesName, matchesText, searchWords } from "@/lib/search";
+import type { PlayerCard } from "./PlayerRoster";
+
+/** So viele Athleten zeigt die Suche höchstens, damit die Spiele darunter sichtbar bleiben */
+const MAX_PLAYERS = 8;
 
 export type AlbumCard = {
   id: string;
@@ -19,8 +25,14 @@ export type AlbumCard = {
   match?: { tags: AlbumTag[]; homeTeam: string; awayTeam: string | null; isHighlight: boolean; score: string | null } | null;
 };
 
-/** Albenliste als Match-Poster mit Suche; für "Off-Court" ohne Wettbewerbe, mit eigenem Link (base) */
-export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; base?: string }) {
+/** Worin die Suche bei einem Album sucht: Titel (Teams, Ort), Saison, Datum und Badges */
+const searchText = (c: AlbumCard) => [c.title, c.season, c.date, ...(c.match?.tags.map((t) => t.label) ?? [])].join(" ");
+
+/**
+ * Albenliste als Match-Poster mit Suche; für "Off-Court" ohne Wettbewerbe, mit eigenem Link (base).
+ * Mit players findet die Suche auch Athleten (Startseite).
+ */
+export function AlbumBrowser({ cards, players = [], base = "/album" }: { cards: AlbumCard[]; players?: PlayerCard[]; base?: string }) {
   const [q, setQ] = useState("");
   // Zeitpunkt des letzten Besuchs, nur im Browser gespeichert; erst nach dem Laden bekannt
   const [since, setSince] = useState<string | null>(null);
@@ -33,20 +45,48 @@ export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; b
     }
   }, []);
   const sport = base === "/album";
-  const needle = q.trim().toLowerCase();
-  const shown = needle ? cards.filter((c) => `${c.title} ${c.season ?? ""}`.toLowerCase().includes(needle)) : cards;
+  const search = searchWords(q);
+  const shown = search.length ? cards.filter((c) => matchesText(searchText(c), search)) : cards;
+  const people = search.length ? players.filter((p) => matchesName(p.name, search)) : [];
+  const box = useRef<HTMLDivElement>(null);
+  const searching = search.length > 0;
+  useEffect(() => {
+    if (searching) box.current?.scrollIntoView({ block: "start" });
+  }, [searching]);
 
   return (
     <>
-      <div className="search">
+      <div className="search" ref={box}>
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={sport ? "Spiel oder Gegner suchen …" : "Album suchen …"}
-          aria-label={sport ? "Spiele durchsuchen" : "Alben durchsuchen"}
+          placeholder={sport ? "Name, Team oder Spiel suchen …" : "Album suchen …"}
+          aria-label={sport ? "Athleten und Spiele durchsuchen" : "Alben durchsuchen"}
         />
       </div>
+
+      {people.length > 0 && (
+        <section aria-labelledby="treffer-athleten">
+          <h2 id="treffer-athleten" className="section">
+            Athleten
+          </h2>
+          <div className="hits">
+            {people.slice(0, MAX_PLAYERS).map((p) => (
+              <Link key={p.id} href={`/spieler/${p.id}`} className="hit">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/face/${p.id}`} alt="" width={40} height={40} />
+                {p.name}
+              </Link>
+            ))}
+            {people.length > MAX_PLAYERS && (
+              <Link href="/spieler" className="more">
+                Alle Athleten →
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       <div id="spiele" />
       {groupBySeason(shown).map((g) => (
@@ -98,7 +138,7 @@ export function AlbumBrowser({ cards, base = "/album" }: { cards: AlbumCard[]; b
           </div>
         </section>
       ))}
-      {!shown.length && <p className="empty">Nichts gefunden.</p>}
+      {!shown.length && !people.length && <p className="empty">Nichts gefunden.</p>}
     </>
   );
 }

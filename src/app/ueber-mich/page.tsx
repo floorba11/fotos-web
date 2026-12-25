@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Gallery } from "@/components/Gallery";
-import { about, inquiryMailto } from "@/lib/about";
+import { about } from "@/lib/about";
 import { APERTURE } from "@/lib/aperture";
-import { isOtherAlbum, parseAlbumName } from "@/lib/format";
+import { isOtherAlbum } from "@/lib/format";
 import { getAlbums, getHighlights, getPeople } from "@/lib/immich";
 import "@/styles/about.css";
 
@@ -20,7 +20,6 @@ async function getFacts() {
     { label: "Spiele", value: games.length },
     { label: "Fotos", value: games.reduce((sum, a) => sum + a.count, 0) },
     { label: "Athletinnen und Athleten", value: people.length },
-    { label: "Saisons", value: new Set(games.map((a) => parseAlbumName(a.name).season)).size },
   ].filter((f) => f.value > 1);
 }
 
@@ -54,12 +53,12 @@ export default async function About() {
             </p>
           ))}
           <div className="ab-actions">
-            <a className="btn" href="#kontakt">
-              Fotos anfragen
-            </a>
-            <Link className="btn-ghost" href="/">
+            <Link className="btn" href="/">
               Spiele ansehen
             </Link>
+            <a className="btn-ghost" href="#kontakt">
+              Kontakt
+            </a>
           </div>
         </div>
       </section>
@@ -74,24 +73,6 @@ export default async function About() {
           ))}
         </dl>
       )}
-
-      <section aria-labelledby="angebot">
-        <h2 id="angebot" className="section">
-          Angebot
-        </h2>
-        <ul className="ab-offers">
-          {about.offers.map((o) => (
-            <li key={o.title}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {o.image && <img src={o.image} alt="" loading="lazy" />}
-              <div>
-                <h3>{o.title}</h3>
-                <p>{o.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {photos.length > 0 && (
         <section aria-labelledby="portfolio">
@@ -133,12 +114,31 @@ export default async function About() {
         </div>
       </section>
 
+      <section aria-labelledby="angebot">
+        <h2 id="angebot" className="section">
+          Auch auf Anfrage
+        </h2>
+        <p className="ab-offers-lead">Neben den Spielfotos mache ich Porträts und Mannschaftsbilder. Jeder Auftrag ist anders, darum besprechen wir das direkt.</p>
+        <ul className="ab-offers">
+          {about.offers.map((o) => (
+            <li key={o.title}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {o.image && <img src={o.image} alt="" loading="lazy" />}
+              <div>
+                <h3>{o.title}</h3>
+                <p>{o.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="ab-contact" aria-labelledby="kontakt">
         <h2 id="kontakt">Kontakt</h2>
-        <p>Interesse an Spielerporträts oder einem Mannschaftsbild? Schreib mir kurz, für welches Team, wann und wo.</p>
+        <p>Hast du eine Frage zu den Fotos oder eine Idee? Schreib mir.</p>
         <div className="ab-actions">
           {contact && (
-            <a className="btn" href={inquiryMailto(contact)}>
+            <a className="btn" href={`mailto:${contact}`}>
               {contact}
             </a>
           )}

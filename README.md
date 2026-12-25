@@ -55,7 +55,7 @@ Die Website ist **öffentlich**, ohne Anmeldung. Wer die Adresse kennt, sieht al
   aus sichtbaren Alben; Fotos aus `_`-Alben oder ohne Album bleiben verborgen, auch wenn Immich darauf eine Spielerin
   erkennt. An Kunden gibst du solche Alben direkt in Immich weiter (*Teilen → Link erstellen*, mit Passwort/Ablaufdatum).
   Achtung: Die Gesichtserkennung von Immich läuft auch über diese Fotos.
-- `CONTACT_EMAIL` setzen, dann steht im Fuss eine Adresse für „Foto soll weg".
+- `CONTACT_EMAIL` setzen, dann steht im Fuss eine Adresse für „Foto soll weg" und auf `/ueber-mich` die Kontaktadresse.
 - Falls die Seite doch geschützt sein soll (Passwort oder Link pro Spieler), ist das ein späterer Ausbau.
 
 ## Einrichten

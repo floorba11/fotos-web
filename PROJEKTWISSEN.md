@@ -154,7 +154,7 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 
 | Pfad | Datei | Inhalt |
 |---|---|---|
-| `/` | `app/page.tsx` | Hero mit Titelbild (im Admin-Bereich fest gewählt, sonst zufälliger Immich-Favorit im Querformat aus Spielalben, sonst Cover des neuesten Spiels), Slogan „Vollgas auf dem Feld. Für immer im Kasten.", schwebende Suche, Match-Poster nach Saison (Titel, Badges, Resultat aus dem Admin-Bereich, `lib/cards.ts`) |
+| `/` | `app/page.tsx` | Hero mit Titelbild (im Admin-Bereich fest gewählt, sonst zufälliger Immich-Favorit im Querformat aus Spielalben, sonst Cover des neuesten Spiels), Slogan „Vollgas auf dem Feld. Für immer im Kasten.", schwebende Suche (Athleten und Spiele, `lib/search.ts`), Match-Poster nach Saison (Titel, Badges, Resultat aus dem Admin-Bereich, `lib/cards.ts`) |
 | `/album/[id]` | `app/album/[id]/page.tsx` | Kopf mit Saison, Badges, Titel (`MatchTitle`), „Endstand“, Datum, Anzahl, Ort (alles mit den Änderungen aus dem Admin-Bereich, `lib/albumInfo.ts`); Link-Knopf (z.B. Matchbericht) und ZIP-Button; „Highlights" (Immich-Favoriten dieses Albums, nur wenn es nicht alle sind); Filterleiste „In diesem Spiel markiert" (Gesichter); Galerie |
 | `/spieler` | `app/spieler/page.tsx` | „Athleten-Roster – Finde dich.": alle benannten, nicht ausgeblendeten Personen nach Nachname sortiert, Namenssuche |
 | `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Action-Shots", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
@@ -204,6 +204,7 @@ Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
 | `zip.ts` | `zipResponse` (gemeinsamer ZIP-Download mit Limit), `parseSelection` (Auswahl-IDs prüfen) |
 | `download.ts` | `fileName` (Dateiname aus Immich-Header), `countPhotoDownload` (zählt nur, wenn das Foto im Album liegt) |
 | `photoLinks.ts` | `photoLink` (`?foto=`), `reportMailto`, `fileSlug`, `MAX_SELECTION` (500) |
+| `search.ts` | Suche der Startseite: `searchWords`, `matchesText` (Spiele: Titel, Ort, Saison, Datum, Badges), `matchesName` (Athleten, Wortanfang); Umlaute in jeder Schreibweise |
 | `lastVisit.ts` | `rememberVisit`/`isNewSince` für «Neu» |
 | `playerFilter.ts` | Zählen und Filtern nach Saison/Spiel auf der Athletenseite |
 

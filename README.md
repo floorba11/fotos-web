@@ -8,7 +8,7 @@ und Spieler mit ihren Fotos aus allen Spielen. Die Fotos selbst verwaltet [Immic
 Besucher → Caddy (Portal, ~/unihockey) → fotos_web:3000 → Immich-API (immich-server:2283)
 ```
 
-- **Spiele** (`/`): Alben nach Saison gruppiert, mit Suche. Album = Ordner auf der Storage Box (macht `album-sync`).
+- **Spiele** (`/`): Alben nach Saison gruppiert, mit Suche nach Namen, Teams und Spielen. Album = Ordner auf der Storage Box (macht `album-sync`).
 - **Album** (`/album/<id>`): Fotoraster, Grossansicht (Pfeiltasten, Wischen), Original- und ZIP-Download.
   Deine Immich-Favoriten (Herz) stehen oben als **Highlights**. Alben, die seit dem letzten Besuch dazugekommen sind,
   tragen auf der Startseite ein **«Neu»** (nur im Browser gemerkt, kein Cookie).

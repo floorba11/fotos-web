@@ -1,12 +1,11 @@
-import { parseAlbumTitle } from "@/lib/parseAlbumTitle";
+import type { AlbumInfo } from "@/lib/albumInfo";
 
-/** "URE D1 vs Wizards" → Teamnamen, "vs" klein in der Akzentfarbe dazwischen */
-export function MatchTitle({ title }: { title: string }) {
-  const { homeTeam, awayTeam, cleanTitle } = parseAlbumTitle(title);
-  if (!awayTeam) return <>{cleanTitle || title}</>;
+/** Teamnamen mit "vs" klein in der Akzentfarbe dazwischen, ohne Paarung der ganze Titel */
+export function MatchTitle({ info }: { info: Pick<AlbumInfo, "homeTeam" | "awayTeam" | "cleanTitle" | "title"> }) {
+  if (!info.awayTeam) return <>{info.cleanTitle || info.title}</>;
   return (
     <>
-      {homeTeam} <span className="vs">vs</span> {awayTeam}
+      {info.homeTeam} <span className="vs">vs</span> {info.awayTeam}
     </>
   );
 }

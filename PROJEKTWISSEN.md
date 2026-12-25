@@ -128,9 +128,10 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 - `A vs B` → Heim- und Gastteam (auch `vs.`).
 - `… in Ort` → Ort (letztes „ in ").
 - `CUP`, optional mit Runde `1 16` / `1/16` (64/32/16/8/4/2) oder Feldart `GF`/`KF` → Badge „CUP 1/16-FINAL",
-  „CUP VIERTELFINAL" (4), „CUP HALBFINAL" (2), „CUP GROSSFELD", „CUP KLEINFELD". Cup-Spiele werden hervorgehoben.
+  „CUP VIERTELFINAL" (4), „CUP HALBFINAL" (2), „CUP GROSSFELD", „CUP KLEINFELD". Cup-Spiele haben einen roten Badge.
 - Ohne Cup-Kürzel ist jedes Spiel **Meisterschaft** (Badge „MEISTERSCHAFT"). `Runde N` fällt aus dem Titel.
-- `Heimrunde` **bleibt im Titel** und ergibt zusätzlich den Badge „HEIMRUNDE" (auch zusammen mit Cup).
+- `Heimrunde` ergibt den Badge „HEIMRUNDE" (auch zusammen mit Cup). Auf Karten und im Albumkopf steht es nicht doppelt
+  (`withoutDoubleHome`): mit Gegner nur als Badge, ohne Gegner („URE D1 Heimrunde") nur im Titel.
 - `_` wird zu Leerzeichen. Bekannte Tippfehler werden korrigiert (`TYPO_FIXES`, z.B. „Wohusen" → „Wolhusen").
 
 ---
@@ -155,9 +156,9 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | Pfad | Datei | Inhalt |
 |---|---|---|
 | `/` | `app/page.tsx` | Hero mit Titelbild (im Admin-Bereich fest gewählt, sonst zufälliger Immich-Favorit im Querformat aus Spielalben, sonst Cover des neuesten Spiels), Slogan „Vollgas auf dem Feld. Für immer im Kasten.", schwebende Suche (Athleten und Spiele, `lib/search.ts`), Match-Poster nach Saison (Titel, Badges, Resultat aus dem Admin-Bereich, `lib/cards.ts`) |
-| `/album/[id]` | `app/album/[id]/page.tsx` | Kopf mit Saison, Badges, Titel (`MatchTitle`), „Endstand“, Datum, Anzahl, Ort (alles mit den Änderungen aus dem Admin-Bereich, `lib/albumInfo.ts`); Link-Knopf (z.B. Matchbericht) und ZIP-Button; „Highlights" (Immich-Favoriten dieses Albums, nur wenn es nicht alle sind); Filterleiste „In diesem Spiel markiert" (Gesichter); Galerie |
+| `/album/[id]` | `app/album/[id]/page.tsx` | Kopf mit Saison, Badges, Titel (`MatchTitle`), „Endstand“, Datum, Anzahl, Ort (alles mit den Änderungen aus dem Admin-Bereich, `lib/albumInfo.ts`); Link-Knopf (z.B. Matchbericht) und ZIP-Button; „Highlights" (Immich-Favoriten dieses Albums, nur wenn es nicht alle sind); darüber die Filterleiste „Nur Fotos von" (Gesicht und Name; mit Filter ohne Highlights); Galerie |
 | `/spieler` | `app/spieler/page.tsx` | „Athleten-Roster – Finde dich.": alle benannten, nicht ausgeblendeten Personen nach Nachname sortiert, Namenssuche |
-| `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Action-Shots", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
+| `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Fotos", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
 | `/best-of` | `app/best-of/page.tsx` | Alle Favoriten aus Spielalben nach Saison, neueste zuerst (`getHighlights`); verlinkt im Titelbild der Startseite („Best of ansehen →") |
 | `/ueber-mich` | `app/ueber-mich/page.tsx` | „Über mich", Angebot, Portfolio (die 8 neusten Favoriten aus Spielalben) und Kontakt (`CONTACT_EMAIL`, Instagram). Texte in `lib/about.ts` |
 | `/weitere` | `app/weitere/page.tsx` | „Off-Court – Abseits vom Spielfeld." Alben aus `weitere/` |
@@ -213,8 +214,8 @@ Fuss: Fairplay-Banner, Copyright, Link auf `/ueber-mich`, optional Kontaktzeile 
 
 ### Komponenten (`src/components`)
 
-`AlbumBrowser` (Poster-Raster mit Suche, Highlight = Cup-Spiel oder neuestes Spiel der Saison, Badge Resultat oder
-„N SHOTS"), `AlbumGallery` (Personenfilter), `Gallery` (Blocksatz-Raster nach Seitenverhältnis, Lightbox mit Pfeiltasten,
+`AlbumBrowser` (Poster-Raster mit Suche, gross = neuestes Spiel der Saison, Badge Resultat oder
+„N Fotos", „MEISTERSCHAFT" nur auf der Albumseite), `AlbumGallery` (Personenfilter, Highlights), `Gallery` (Blocksatz-Raster nach Seitenverhältnis, Lightbox mit Pfeiltasten,
 Esc, Wischen, Vorladen der Nachbarn, Original-Download), `PlayerBrowser`/`PlayerRoster` (Porträtkarten), `MatchTitle`,
 `NavLink`, `Logo` (Blenden-Symbol + „floorba11 / Luc Maradan · Fotografie"), `FairplayBanner` („Fotos gratis, Credit
 Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButton`, `Toaster`, `DownloadLink`, `ViewBeacon`

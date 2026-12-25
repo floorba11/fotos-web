@@ -57,7 +57,6 @@ export function albumInfo(name: string, id: string, edit?: AlbumEdit | null): Al
     tags,
     isCup,
     isHeimrunde,
-    isHighlight: isCup,
     season,
     title,
     other,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getMatchMeta, matchMetadata, normalizeTitle } from "../src/lib/matchMetadata";
-import { parseAlbumTitle } from "../src/lib/parseAlbumTitle";
+import { parseAlbumTitle, withoutDoubleHome } from "../src/lib/parseAlbumTitle";
 
 describe("parseAlbumTitle", () => {
   it("korrigiert den Typo Wohusen", () => {
@@ -25,7 +25,6 @@ describe("parseAlbumTitle", () => {
     const p = parseAlbumTitle(`URE D1 vs Wolhusen ${token}`);
     expect(p.competition).toEqual({ label, kind: "cup" });
     expect(p.isCup).toBe(true);
-    expect(p.isHighlight).toBe(true);
     expect(p.cleanTitle).toBe("URE D1 vs Wolhusen");
     expect(p.cleanTitle.toLowerCase()).not.toContain("cup");
   });
@@ -43,7 +42,6 @@ describe("parseAlbumTitle", () => {
       expect(p.competition).toEqual({ label: "MEISTERSCHAFT", kind: "league" });
       expect(p.tags).toEqual([{ label: "MEISTERSCHAFT", kind: "league" }]);
       expect(p.isCup).toBe(false);
-      expect(p.isHighlight).toBe(false);
       expect(p.cleanTitle).toBe("URE D1");
     }
   });
@@ -97,7 +95,6 @@ describe("parseAlbumTitle", () => {
       tags: [{ label: "MEISTERSCHAFT", kind: "league" }],
       isCup: false,
       isHeimrunde: false,
-      isHighlight: false,
     });
   });
 
@@ -132,5 +129,30 @@ describe("matchMetadata", () => {
     matchMetadata["ure-d1-vs-wolhusen"] = { score: "1:0" };
     matchMetadata["id-1"] = { score: "2:0" };
     expect(getMatchMeta("id-1", "URE D1 vs Wolhusen")).toEqual({ score: "2:0" });
+  });
+});
+
+describe("withoutDoubleHome", () => {
+  const show = (title: string) => {
+    const { homeTeam, awayTeam, tags } = withoutDoubleHome(parseAlbumTitle(title));
+    return { homeTeam, awayTeam, tags: tags.map((t) => t.label) };
+  };
+
+  it("mit Gegner: nur der Badge, nicht im Teamnamen", () => {
+    expect(show("URE D2 vs Eschenbach Heimrunde")).toEqual({ homeTeam: "URE D2", awayTeam: "Eschenbach", tags: ["MEISTERSCHAFT", "HEIMRUNDE"] });
+    expect(show("Heimrunde URE D1 vs X CUP")).toEqual({ homeTeam: "URE D1", awayTeam: "X", tags: ["CUP", "HEIMRUNDE"] });
+  });
+
+  it("ohne Gegner: das Wort bleibt im Titel, der Badge fällt weg", () => {
+    expect(show("URE D1 Heimrunde in Schüpfheim")).toEqual({ homeTeam: "URE D1 Heimrunde", awayTeam: null, tags: ["MEISTERSCHAFT"] });
+  });
+
+  it("ohne Heimrunde bleibt alles gleich", () => {
+    expect(show("URE D1 vs Wolhusen")).toEqual({ homeTeam: "URE D1", awayTeam: "Wolhusen", tags: ["MEISTERSCHAFT"] });
+  });
+
+  it("Badge im Admin-Bereich gesetzt, Wort nicht im Titel: Badge bleibt", () => {
+    const m = { homeTeam: "URE D1", awayTeam: null, tags: [{ label: "HEIMRUNDE", kind: "home" as const }] };
+    expect(withoutDoubleHome(m)).toBe(m);
   });
 });

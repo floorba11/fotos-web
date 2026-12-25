@@ -3,6 +3,7 @@ import { admin } from "./admin";
 import { albumInfo } from "./albumInfo";
 import { formatDateRange } from "./format";
 import type { Album } from "./immich";
+import { withoutDoubleHome } from "./parseAlbumTitle";
 
 /** Match-Poster für die Albenliste: Titel, Badges und Resultat schon mit den Änderungen aus dem Admin-Bereich */
 export async function albumCards(albums: Album[]): Promise<AlbumCard[]> {
@@ -19,7 +20,7 @@ export async function albumCards(albums: Album[]): Promise<AlbumCard[]> {
       created: a.created,
       match: info.other
         ? null
-        : { tags: info.tags, homeTeam: info.homeTeam, awayTeam: info.awayTeam, isHighlight: info.isHighlight, score: info.score },
+        : withoutDoubleHome({ tags: info.tags, homeTeam: info.homeTeam, awayTeam: info.awayTeam, score: info.score }),
     };
   });
 }

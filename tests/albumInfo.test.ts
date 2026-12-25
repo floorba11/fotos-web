@@ -9,7 +9,7 @@ describe("albumInfo", () => {
     expect(a.season).toBe("Saison 26-27");
     expect(a.cleanTitle).toBe("URE D1 vs Wolhusen");
     expect(a.tags.map((t) => t.label)).toEqual(["CUP 1/16-FINAL"]);
-    expect(a.isHighlight).toBe(true);
+    expect(a.isCup).toBe(true);
     expect(a.score).toBeNull();
     expect(a.link).toBeNull();
   });
@@ -31,7 +31,7 @@ describe("albumInfo", () => {
       { label: "HEIMRUNDE", kind: "home" },
       { label: "DERBY", kind: "league" },
     ]);
-    expect(a.isHighlight).toBe(true);
+    expect(a.isCup).toBe(true);
     expect(a.score).toBe("5:4 n.V.");
     expect(a.link).toEqual({ href: "https://example.ch/bericht", label: "Matchbericht" });
   });

@@ -466,12 +466,6 @@ h1 {
   transform: scale(1.05);
 }
 
-.poster-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgb(38 38 38 / 0.92), rgb(38 38 38 / 0.4) 50%, transparent);
-}
-
 .poster-top {
   position: absolute;
   inset: 12px 12px auto;
@@ -536,7 +530,9 @@ h1 {
 .poster-body {
   position: absolute;
   inset: auto 0 0;
-  padding: 16px 18px 15px;
+  /* dunkel nur hinter dem Text: der Verlauf wächst mit dem Titel, das Foto darüber bleibt klar */
+  padding: 44px 18px 15px;
+  background: linear-gradient(to top, rgb(38 38 38 / 0.9), rgb(38 38 38 / 0.68) calc(100% - 44px), transparent);
   color: var(--text-on-accent);
 }
 
@@ -585,7 +581,8 @@ h1 {
 }
 
 .poster-hl .poster-body {
-  padding: 22px 24px 20px;
+  padding: 60px 24px 20px;
+  background: linear-gradient(to top, rgb(38 38 38 / 0.9), rgb(38 38 38 / 0.6) calc(100% - 60px), transparent);
 }
 
 .poster-hl:hover {
@@ -594,8 +591,10 @@ h1 {
 
 @media (min-width: 641px) {
   .poster-hl {
-    grid-column: span 2;
-    aspect-ratio: 3 / 1;
+    grid-area: span 2 / span 2;
+    /* füllt genau zwei Reihen samt Abstand; das Seitenverhältnis 3:2 zählt nur, wenn daneben nichts steht */
+    width: 100%;
+    height: 100%;
   }
 }
 
@@ -816,6 +815,10 @@ h1 {
   align-items: center;
   gap: 6px;
   margin-bottom: 10px;
+}
+
+.head-badges .eyebrow {
+  margin: 0;
 }
 
 /* Spielerprofil */
@@ -1112,7 +1115,8 @@ h1 {
   }
 
   .grid {
-    --row: 130px;
+    /* zwei Querformatfotos pro Zeile */
+    --row: 105px;
     gap: 4px;
   }
 
@@ -1145,6 +1149,35 @@ h1 {
   .btn {
     width: 100%;
     text-align: center;
+  }
+}
+
+/* schmale Handys: die Navigation soll nicht über den Rand ragen */
+@media (max-width: 379px) {
+  .top-in {
+    gap: 6px;
+  }
+
+  .top nav {
+    gap: 0;
+  }
+
+  .nav {
+    padding-inline: 7px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand-name {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .grid {
+    --row: 90px;
   }
 }
 

@@ -1,74 +1,72 @@
-/* Filterleiste „In diesem Spiel markiert“ auf der Albumseite */
+/* Filterleiste „Nur Fotos von“ auf der Albumseite: Gesicht und Name, Beschriftung und Zähler darüber */
 .af {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin: 0 0 1rem;
+  gap: 6px 12px;
+  margin: 0 0 16px;
   min-width: 0;
 }
 .af-label {
-  flex: none;
   font-size: 0.85rem;
   color: var(--text-secondary);
-  white-space: nowrap;
+}
+.af-count {
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .af-list {
   display: flex;
-  gap: 0.5rem;
-  flex: 1 1 auto;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
-  padding: 4px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-.af-list::-webkit-scrollbar {
-  display: none;
 }
 .af-btn {
   flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 3px 14px 3px 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
   background: var(--bg-surface);
-  box-shadow: 0 0 0 2px var(--border-color);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
   cursor: pointer;
-  scroll-snap-align: start;
-  transition: box-shadow 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 .af-btn:hover {
-  box-shadow: 0 0 0 2px var(--accent-hover);
+  border-color: var(--accent);
 }
 .af-btn[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--accent);
-}
-.af-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
 }
 .af-btn img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.af-count {
   flex: none;
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  white-space: nowrap;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg-subtle);
 }
-/* Schmale Bildschirme: Beschriftung und Zähler über der Avatar-Reihe */
-@media (max-width: 480px) {
-  .af {
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-  }
+/* Handy: eine Zeile zum Wischen, bis an den Bildschirmrand */
+@media (max-width: 640px) {
   .af-list {
-    order: 3;
-    flex-basis: 100%;
+    flex: none;
+    width: calc(100% + 28px);
+    flex-wrap: nowrap;
+    margin-inline: -14px;
+    padding: 2px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .af-list::-webkit-scrollbar {
+    display: none;
   }
 }

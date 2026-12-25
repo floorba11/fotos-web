@@ -18,8 +18,6 @@ export type ParsedAlbumTitle = {
   isCup: boolean;
   /** "Heimrunde" steht im Namen (bleibt dort stehen) */
   isHeimrunde: boolean;
-  /** Hier nur: Cup-Spiel. "Neuestes Spiel der Saison" entscheidet die UI. */
-  isHighlight: boolean;
 };
 
 /** Bekannte Tippfehler in Ordnernamen (Schlüssel: falsch, Wert: richtig; Wortgrenzen, ohne Gross-/Kleinschreibung) */
@@ -88,5 +86,16 @@ export function parseAlbumTitle(rawTitle: string): ParsedAlbumTitle {
   }
 
   const isCup = competition.kind === "cup";
-  return { cleanTitle: title, homeTeam, awayTeam, location, competition, tags, isCup, isHeimrunde, isHighlight: isCup };
+  return { cleanTitle: title, homeTeam, awayTeam, location, competition, tags, isCup, isHeimrunde };
+}
+
+/**
+ * Für die Anzeige: "Heimrunde" nicht doppelt zeigen, im Titel und als Badge. Bei einer Paarung bleibt der Badge
+ * ("URE D1 vs Eschenbach"), ohne Gegner bleibt das Wort im Titel, sonst stünde dort nur noch "URE D1".
+ */
+export function withoutDoubleHome<T extends Pick<ParsedAlbumTitle, "homeTeam" | "awayTeam" | "tags">>(m: T): T {
+  if (!m.tags.some((t) => t.kind === "home")) return m;
+  if (m.awayTeam === null) return HOME_RE.test(m.homeTeam) ? { ...m, tags: m.tags.filter((t) => t.kind !== "home") } : m;
+  const strip = (team: string) => squash(team.replace(HOME_RE, " ")) || team;
+  return { ...m, homeTeam: strip(m.homeTeam), awayTeam: strip(m.awayTeam) };
 }

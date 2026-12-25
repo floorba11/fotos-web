@@ -66,7 +66,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               {first && <span className="who-first">{first}</span>}
               <h1>{last}</h1>
               <span className="stat-badge">
-                {photos.length} {partner ? `gemeinsame Fotos mit ${partner.name}` : "Action-Shots"}
+                {photos.length} {partner ? `gemeinsame Fotos mit ${partner.name}` : photos.length === 1 ? "Foto" : "Fotos"}
               </span>
             </div>
           </div>

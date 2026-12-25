@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlbumGallery } from "@/components/AlbumGallery";
 import { DownloadLink } from "@/components/DownloadLink";
-import { Gallery } from "@/components/Gallery";
 import { MatchTitle } from "@/components/MatchTitle";
 import { ViewBeacon } from "@/components/ViewBeacon";
 import { admin } from "@/lib/admin";
 import { albumInfo } from "@/lib/albumInfo";
 import { formatDateRange } from "@/lib/format";
 import { type Album, getAlbum, getAlbumPeople, getAlbumPhotos, getFavoriteIds } from "@/lib/immich";
+import { withoutDoubleHome } from "@/lib/parseAlbumTitle";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ export default async function AlbumPage({ params }: Props) {
   const { id } = await params;
   const album = await getAlbum(id);
   if (!album) notFound();
-  const info = await infoOf(album);
+  const info = withoutDoubleHome(await infoOf(album));
   const { other, season, tags, score, link } = info;
   // markierte Spieler und Highlights sind optional: fällt Immich dabei aus, bleibt die Galerie trotzdem nutzbar
   const [photos, people, favorites] = await Promise.all([
@@ -61,7 +61,7 @@ export default async function AlbumPage({ params }: Props) {
               ))}
           </div>
           <h1 className="h-album">
-            <MatchTitle title={info.title} />
+            <MatchTitle info={info} />
           </h1>
           <p className="meta">
             {score && (
@@ -87,17 +87,7 @@ export default async function AlbumPage({ params }: Props) {
           </DownloadLink>
         </div>
       </header>
-      {showHighlights && (
-        <section aria-labelledby="highlights" className="highlights">
-          <h2 id="highlights" className="section">
-            Highlights
-          </h2>
-          {/* dieselben Fotos stehen unten nochmals: Direktlinks öffnet die grosse Galerie */}
-          <Gallery photos={highlights} label={label} albumId={id} deepLink={false} selectable={false} />
-        </section>
-      )}
-      {showHighlights && <h2 className="section">Alle Fotos</h2>}
-      <AlbumGallery photos={photos} people={people} label={label} albumId={id} />
+      <AlbumGallery photos={photos} highlights={showHighlights ? highlights : []} people={people} label={label} albumId={id} />
       <ViewBeacon albumId={id} />
     </>
   );

@@ -141,3 +141,23 @@
   --row: 180px;
   padding-bottom: 8px;
 }
+/* Handy: Highlights als Streifen zum Wischen, damit alle Fotos weiter oben beginnen */
+@media (max-width: 640px) {
+  .highlights .grid {
+    flex-wrap: nowrap;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .highlights .grid::-webkit-scrollbar {
+    display: none;
+  }
+  .highlights .tile {
+    flex: none;
+    height: 160px;
+  }
+  .highlights .grid-fill {
+    display: none;
+  }
+}

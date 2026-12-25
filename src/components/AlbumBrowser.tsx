@@ -22,7 +22,7 @@ export type AlbumCard = {
   /** wann das Album angelegt wurde, für «Neu» */
   created?: string | null;
   /** Spiel: Badges, Teams, Resultat (schon mit den Änderungen aus dem Admin-Bereich); null bei Off-Court */
-  match?: { tags: AlbumTag[]; homeTeam: string; awayTeam: string | null; isHighlight: boolean; score: string | null } | null;
+  match?: { tags: AlbumTag[]; homeTeam: string; awayTeam: string | null; score: string | null } | null;
 };
 
 /** Worin die Suche bei einem Album sucht: Titel (Teams, Ort), Saison, Datum und Badges */
@@ -97,8 +97,8 @@ export function AlbumBrowser({ cards, players = [], base = "/album" }: { cards: 
           <div className="cards">
             {g.items.map((c, i) => {
               const m = sport ? c.match : null;
-              // Highlight: Cup-Spiele und das neueste Spiel jeder Saison (Liste ist neueste zuerst)
-              const hl = !!m && (m.isHighlight || i === 0);
+              // gross: nur das neueste Spiel jeder Saison (Liste ist neueste zuerst)
+              const hl = !!m && i === 0;
               const score = m?.score;
               const cleanTitle = c.title;
               const isNew = isNewSince(c.created, since);
@@ -110,15 +110,15 @@ export function AlbumBrowser({ cards, players = [], base = "/album" }: { cards: 
                       <img src={`/img/${c.coverId}/preview`} alt={`Spielfoto ${cleanTitle}`} loading="lazy" />
                     ) : null}
                   </div>
-                  <div className="poster-shade" />
                   <div className="poster-top">
                     {isNew && <span className="badge badge-new">Neu</span>}
-                    {m?.tags.map((t) => (
+                    {/* Meisterschaft ist der Normalfall und steht nur auf der Albumseite */}
+                    {m?.tags.filter((t) => t.label !== "MEISTERSCHAFT").map((t) => (
                       <span key={t.label} className={`badge badge-${t.kind === "cup" ? "cup" : t.kind === "home" ? "home" : "glass"}`}>
                         {t.label}
                       </span>
                     ))}
-                    {score ? <span className="badge badge-score">{score}</span> : <span className="badge badge-count">{c.count} SHOTS</span>}
+                    {score ? <span className="badge badge-score">{score}</span> : <span className="badge badge-count">{c.count} {c.count === 1 ? "Foto" : "Fotos"}</span>}
                   </div>
                   <div className="poster-body">
                     <h3 className="poster-teams">

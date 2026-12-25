@@ -12,6 +12,8 @@
 }
 .together,
 .pf-game {
+  /* lange Spieltitel in der Auswahl sollen auf dem Handy nicht über den Rand ragen */
+  max-width: 100%;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;

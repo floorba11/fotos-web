@@ -160,7 +160,7 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/spieler` | `app/spieler/page.tsx` | „Athleten-Roster – Finde dich.": alle benannten, nicht ausgeblendeten Personen nach Nachname sortiert, Namenssuche |
 | `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Fotos", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
 | `/best-of` | `app/best-of/page.tsx` | Alle Favoriten aus Spielalben nach Saison, neueste zuerst (`getHighlights`); verlinkt im Titelbild der Startseite („Best of ansehen →") |
-| `/ueber-mich` | `app/ueber-mich/page.tsx` | „Über mich", Angebot, Portfolio (die 8 neusten Favoriten aus Spielalben) und Kontakt (`CONTACT_EMAIL`, Instagram). Texte in `lib/about.ts` |
+| `/ueber-mich` | `app/ueber-mich/page.tsx` | Vorstellung mit Foto von Luc (Platzhalter, bis `photo` in `lib/about.ts` gesetzt ist), Zahlen aus den Spielalben, Angebot (optional mit Beispielfoto), Portfolio (die 8 neusten Favoriten), Fragen zu den Spielfotos, Kontakt (`CONTACT_EMAIL` mit Mailvorlage, Instagram). Bilder liegen in `public/ueber-mich/` |
 | `/weitere` | `app/weitere/page.tsx` | „Off-Court – Abseits vom Spielfeld." Alben aus `weitere/` |
 | `/weitere/[id]` | re-export der Albumseite | damit der Tab aktiv bleibt; ohne Personen-Filter |
 | `/img/[id]/[size]` | Route Handler | `thumbnail`, `preview`, `original` (mit `?download=1` als Anhang). **Nur Fotos aus sichtbaren Alben**, sonst 404 |

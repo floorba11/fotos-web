@@ -52,6 +52,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </NavLink>
               <NavLink href="/spieler">Athleten</NavLink>
               <NavLink href="/weitere">Off-Court</NavLink>
+              <NavLink href="/ueber-mich" long>
+                Über mich
+              </NavLink>
             </nav>
           </div>
         </header>
@@ -67,6 +70,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap">
             <FairplayBanner />
             <p className="foot-brand">© {new Date().getFullYear()} floorba11 · Luc Maradan Fotografie</p>
+            <p>
+              <Link href="/ueber-mich">Über mich, Angebot und Kontakt</Link>
+            </p>
             {contact && (
               <p>
                 Du möchtest nicht abgebildet sein oder ein Foto soll weg? <a href={`mailto:${contact}`}>Schreib uns</a>.

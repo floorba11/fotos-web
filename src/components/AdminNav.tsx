@@ -4,6 +4,7 @@ import "@/styles/admin.css";
 const LINKS = [
   { href: "/statistik", label: "Statistik" },
   { href: "/statistik/alben", label: "Alben" },
+  { href: "/statistik/aufraeumen", label: "Aufräumen" },
   { href: "/statistik/startseite", label: "Startseite" },
   { href: "/statistik/werkzeuge", label: "Werkzeuge" },
 ] as const;

@@ -12,6 +12,12 @@ docker ps --format '{{.Names}}' | grep -qx immich_server || echo "Hinweis: Immic
 
 [ -d "${PORTRAITS_SOURCE:-/mnt/fotos/_Portraits}" ] || { echo "Porträt-Ordner fehlt: ${PORTRAITS_SOURCE:-/mnt/fotos/_Portraits} anlegen (Storage Box eingehängt?)"; exit 1; }
 
+# Adresse von Immich für die Links in der Aufräumhilfe: steht schon in ~/fotos/.env (früher FOTOS_DOMAIN)
+if [ -z "${IMMICH_DOMAIN:-}" ] && [ -r ../fotos/.env ]; then
+  IMMICH_DOMAIN="$(set +u; . ../fotos/.env; printf '%s' "${IMMICH_DOMAIN:-${FOTOS_DOMAIN:-}}")" || true
+fi
+export IMMICH_DOMAIN="${IMMICH_DOMAIN:-}"
+
 docker compose up -d --remove-orphans
 
 # Caddy des Portals bedient die Domain und liest ~/unihockey/sites/*.caddy

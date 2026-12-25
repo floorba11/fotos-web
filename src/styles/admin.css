@@ -201,3 +201,64 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Aufräumhilfe */
+.adm-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+.adm-card-link:hover {
+  border-color: var(--border-accent);
+}
+.adm-score-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-score-form input[type="text"] {
+  width: 110px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font: inherit;
+}
+.adm-score-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.adm-face {
+  align-content: start;
+}
+.adm-face img {
+  aspect-ratio: 1;
+}
+.adm-face strong {
+  font-size: 0.88rem;
+}
+.adm-file {
+  overflow-wrap: anywhere;
+}
+.adm-h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.adm-h3 small {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+/* Handy: Datum weglassen, damit das Eingabefeld ohne Scrollen Platz hat */
+@media (max-width: 560px) {
+  .adm-noscore th:nth-child(2),
+  .adm-noscore td:nth-child(2) {
+    display: none;
+  }
+  .adm-noscore th,
+  .adm-noscore td {
+    padding-inline: 0.6rem;
+  }
+  .adm-score-form input[type="text"] {
+    width: 76px;
+  }
+}

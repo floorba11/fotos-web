@@ -15,6 +15,8 @@ services:
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       # Passwort für /statistik (Statistik und Admin-Bereich); leer = abgeschaltet
       STATS_PASSWORD: ${STATS_PASSWORD:-}
+      # Adresse von Immich für die Links in der Aufräumhilfe; deploy.sh liest sie aus ~/fotos/.env
+      IMMICH_DOMAIN: ${IMMICH_DOMAIN:-}
     volumes:
       # Kaderporträts (Dateien "Vorname Nachname.jpg") im Ordner _Portraits der Storage Box, nur lesend.
       # In Immich muss dieser Ordner unter Bibliothek → Ausschlussmuster stehen: **/_Portraits/**

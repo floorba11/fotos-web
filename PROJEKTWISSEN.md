@@ -166,9 +166,10 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/zip/[kind]/[id]` | Route Handler | `kind` = `album` oder `spieler` (mit `?mit=<id>` nur gemeinsame Fotos); ZIP über Immich `/download/info` + `/download/archive`, gestreamt (`lib/zip.ts`); max. **3 ZIPs gleichzeitig** (alle Arten zusammen), sonst 503 mit `Retry-After: 60` |
 | `/zip/auswahl` | Route Handler (POST) | Auswahl-ZIP aus „Fotos auswählen": Formularfeld `ids` (kommagetrennt, max. 500, nur sichtbare Fotos), optional `album` (zählt als ZIP des Albums, wenn alle Fotos darin liegen) |
 | `/robots.txt` | `app/robots.ts` | `Allow: /` (damit Google das noindex sieht) |
-| `/statistik` | `app/statistik/page.tsx` | **Nur für Luc** (Passwort `STATS_PASSWORD`, Schutz in `src/proxy.ts` für alles unter `/statistik`, ohne Passwort 404): Aufrufe, ZIP-Downloads und Einzelfoto-Downloads pro Album (sortierbar); Verlauf pro Woche; meistgeladene Fotos; Aufrufe der Athletenseiten; Foto-Übersicht (Anzahl, Kameras, Objektive, Kamera+Objektiv, Orte aus EXIF via `getAlbumExif`/`photoStats.ts`, Ort sonst Spielort aus Albumname); Auswertung nach Tags. Reiter oben (`AdminNav`): Statistik · Alben · Startseite · Werkzeuge |
+| `/statistik` | `app/statistik/page.tsx` | **Nur für Luc** (Passwort `STATS_PASSWORD`, Schutz in `src/proxy.ts` für alles unter `/statistik`, ohne Passwort 404): Aufrufe, ZIP-Downloads und Einzelfoto-Downloads pro Album (sortierbar); Verlauf pro Woche; meistgeladene Fotos; Aufrufe der Athletenseiten; Foto-Übersicht (Anzahl, Kameras, Objektive, Kamera+Objektiv, Orte aus EXIF via `getAlbumExif`/`photoStats.ts`, Ort sonst Spielort aus Albumname); Auswertung nach Tags. Reiter oben (`AdminNav`): Statistik · Alben · Aufräumen · Startseite · Werkzeuge |
 | `/statistik/alben` | `app/statistik/alben/page.tsx` | Admin: Liste aller Alben (auch ausgeblendete) mit Resultat, Fotos, „Bearbeiten“ |
 | `/statistik/alben/[id]` | `app/statistik/alben/[id]/page.tsx` | Admin: Titel, Resultat, Ort, Wettbewerb-Badge, Heimrunde, Zusatz-Badge (z.B. DERBY), Link + Beschriftung, Album ausblenden; Fotos: als Titelbild, aufs Titelbild der Startseite, aus-/einblenden. Formulare posten an `…/speichern` und `…/fotos` |
+| `/statistik/aufraeumen` | `app/statistik/aufraeumen/page.tsx` | Admin: Aufräumhilfe (`lib/cleanup.ts`, `getAlbumChecks`): Spiele ohne Resultat (direkt eintragen, `…/resultat`), Gesichter ohne Namen aus Spielalben (`…/gesicht/[id]` = Personenbild von Immich, nur für aufgelistete Personen), Fotos ohne sicheres Aufnahmedatum. Links zu Immich über `IMMICH_DOMAIN` |
 | `/statistik/startseite` | `app/statistik/startseite/page.tsx` | Admin: Hinweis-Banner (Text, an/aus) und festes Titelbild der Startseite |
 | `/statistik/werkzeuge` | `app/statistik/werkzeuge/page.tsx` | Admin: „Neu laden“ (Zwischenspeicher leeren), ausgeblendete Fotos wieder einblenden, Sicherung herunterladen (`…/sicherung`, `…/statistik-datei`) und einspielen (`…/einspielen`) |
 | `/statistik/vorschau/[id]` | Route Handler | Admin: Vorschaubild, auch für ausgeblendete Fotos (nie aus `_`-Alben) |
@@ -240,6 +241,10 @@ Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButt
 - Geprüft mit Immich **v3.3.5**. Fotosuche über `POST /search/metadata` mit `albumIds`, `personIds`, `page`
   (seit v3.2 „deprecated", funktioniert noch). Fällt das weg: `searchPhotos` in `immich.ts` auf `filter` umstellen.
 - Personen: `GET /people?withHidden=false&size=500&page=N`. Gesichter: `GET /assets/{id}` → `people[].faces[]`.
+- **Aufnahmedatum:** Immich meldet ein fehlendes Datum nicht, sondern setzt `dateTimeOriginal` auf das Dateidatum. `dateState`
+  vergleicht deshalb mit `fileModifiedAt` und achtet auf Zeitzone und Kamera.
+- **Gesichter ohne Zuordnung** (Immich hat sie keiner Person zugeteilt) liefert seit v3 nur `GET /faces` pro Foto (Recht
+  `face.read`). Die Aufräumhilfe zeigt sie nicht, nur Personen ohne Namen (`withPeople` in der Suche).
 - Website-Schlüssel nur mit: `album.read`, `asset.read`, `asset.view`, `asset.download`, `person.read`
   (nicht derselbe wie für album-sync).
 
@@ -248,7 +253,7 @@ Pflicht", Buttons kopieren „@floorba11" bzw. „Foto: Luc Maradan"), `CopyButt
 - `docker-compose.yml`: Dienst `fotos-web`, Container `fotos_web` (bewusst nicht `web`, Namenskonflikt im Netzwerk),
   Image `ghcr.io/floorba11/fotos-web:latest`, 256 MB RAM, Netzwerk `web`.
 - `.env` (`~/fotos-web/.env`): `DOMAIN`, `IMMICH_API_KEY`, `CONTACT_EMAIL` (optional), `STATS_PASSWORD` (optional, für `/statistik`
-  und den Admin-Bereich; leer = beides abgeschaltet).
+  und den Admin-Bereich; leer = beides abgeschaltet), `IMMICH_DOMAIN` (optional, sonst liest `deploy.sh` sie aus `~/fotos/.env`).
 - Volume `fotos-web_stats` → `/data`: Statistik-Zähler (`stats.json`) und Admin-Einstellungen (`admin.json`), bleiben bei
   Deploys erhalten. Sicherung der Admin-Einstellungen: `/statistik/werkzeuge`.
 - `deploy.sh`: startet, schreibt `fotos-web.caddy` (zstd/gzip, HSTS, `flush_interval -1` für ZIP-Streaming), Caddy-Reload.
@@ -267,7 +272,7 @@ IMMICH_URL=https://immich.<domain> IMMICH_API_KEY=… npm run dev
 npm run lint && npm run typecheck && npm test
 ```
 
-Tests in `tests/`: `admin`, `albumInfo`, `face`, `format`, `immich`, `insta`, `lastVisit`, `limit`, `name`, `parseAlbumTitle`,
+Tests in `tests/`: `admin`, `albumInfo`, `cleanup`, `face`, `format`, `immich`, `insta`, `lastVisit`, `limit`, `name`, `parseAlbumTitle`,
 `photoLinks`, `playerFilter`, `portraits`, `stats`, `toast`, `zip` u.a.
 
 ---

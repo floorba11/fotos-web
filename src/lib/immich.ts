@@ -1,4 +1,5 @@
 import { admin } from "./admin";
+import { type AlbumChecks, dateState, type DateInput, type PhotoCheck, unnamedFaces, type UnnamedFace } from "./cleanup";
 import { isOtherAlbum } from "./format";
 import { compareByLastName } from "./name";
 
@@ -386,3 +387,52 @@ export function getAlbumExif(id: string): Promise<PhotoExif[]> {
     return out;
   });
 }
+
+type RawCheckAsset = RawAsset & {
+  fileModifiedAt?: string;
+  exifInfo?: DateInput | null;
+  people?: { id: string; name: string | null; isHidden?: boolean }[];
+};
+
+/** Datum und erkannte Personen der Fotos eines Albums; wie getAlbumExif 10 Minuten zwischengespeichert */
+function getAlbumCheck(id: string): Promise<PhotoCheck[]> {
+  return cached(`check:${id}`, 10 * 60 * 1000, async () => {
+    const out: PhotoCheck[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const res = await json<{ assets: { items: RawCheckAsset[]; nextPage: string | null } }>("/search/metadata", {
+        method: "POST",
+        body: JSON.stringify({ albumIds: [id], withExif: true, withPeople: true, page, size: 1000 }),
+      });
+      for (const a of res.assets.items) {
+        if (a.type !== "IMAGE") continue;
+        const people = a.people ?? [];
+        out.push({
+          id: a.id,
+          name: a.originalFileName,
+          takenAt: a.localDateTime ?? a.fileCreatedAt,
+          date: dateState(a.exifInfo, a.fileModifiedAt),
+          unnamed: people.filter((p) => !p.name?.trim() && !p.isHidden).map((p) => p.id),
+          hasPeople: people.length > 0,
+        });
+      }
+      if (!res.assets.nextPage) break;
+    }
+    return out;
+  });
+}
+
+/** Alle auf der Website sichtbaren Fotos für die Aufräumhilfe, neuestes Album zuerst */
+export async function getAlbumChecks(): Promise<AlbumChecks<Album>[]> {
+  const [albums, settings] = await Promise.all([getAlbums(), admin.read()]);
+  const out: AlbumChecks<Album>[] = [];
+  // höchstens 4 Alben gleichzeitig, um Immich auf dem kleinen Server nicht zu überlasten
+  for (let i = 0; i < albums.length; i += 4) {
+    const batch = albums.slice(i, i + 4);
+    const photos = await Promise.all(batch.map((a) => getAlbumCheck(a.id)));
+    batch.forEach((album, j) => out.push({ album, photos: photos[j].filter((p) => !settings.hiddenPhotos[p.id]) }));
+  }
+  return out;
+}
+
+/** Gesichter ohne Namen aus sichtbaren Spielalben (nur diese Fotos erscheinen auf Athletenseiten) */
+export const unnamedInGames = (checks: AlbumChecks<Album>[]): UnnamedFace<Album>[] => unnamedFaces(checks.filter((c) => !isOtherAlbum(c.album.name)));

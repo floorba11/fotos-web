@@ -27,7 +27,7 @@ Besucher → Caddy (Portal, ~/unihockey) → fotos_web:3000 → Immich-API (immi
 ## Statistik und Admin-Bereich (nur für dich)
 
 Unter `/statistik` (Passwort `STATS_PASSWORD` in `.env`; der Browser fragt nach Benutzername (egal) und Passwort; ohne
-Passwort gibt es die Seiten nicht). Oben vier Reiter:
+Passwort gibt es die Seiten nicht). Oben fünf Reiter:
 
 - **Statistik**: Aufrufe, ZIP- und Einzelfoto-Downloads pro Album, Verlauf pro Woche, meistgeladene Fotos, Aufrufe der
   Athletenseiten, Kameras/Objektive/Orte. Nur Zahlen, keine Personendaten (`/data/stats.json`).
@@ -35,6 +35,8 @@ Passwort gibt es die Seiten nicht). Oben vier Reiter:
   und ein Link (z.B. Matchbericht) ändern; Titelbild wählen; Album oder einzelne Fotos ausblenden (verschwinden überall,
   auch aus ZIPs; in Immich bleibt alles unverändert). Gilt sofort, ohne Deploy.
 - **Startseite**: Hinweis-Banner (z.B. „Fotos vom Cupspiel folgen am Sonntag") und ein festes Titelbild statt Zufall.
+- **Aufräumen**: Spiele ohne Resultat (direkt eintragen), Gesichter ohne Namen und Fotos ohne sicheres Aufnahmedatum, mit
+  Links zu Immich.
 - **Werkzeuge**: „Neu laden" (neue Alben/Fotos sofort statt nach 2 Minuten), ausgeblendete Fotos wieder einblenden,
   Sicherung der Einstellungen herunterladen und wieder einspielen.
 

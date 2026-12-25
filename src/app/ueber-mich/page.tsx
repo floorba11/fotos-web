@@ -20,11 +20,7 @@ export default async function About() {
       <section className="hero small">
         <p className="eyebrow">Über mich</p>
         <h1>Luc Maradan</h1>
-        {about.intro.map((text) => (
-          <p key={text} className="lead">
-            {text}
-          </p>
-        ))}
+        <p className="lead">{about.intro}</p>
       </section>
 
       <section aria-labelledby="angebot">
@@ -59,7 +55,7 @@ export default async function About() {
         <h2 id="kontakt" className="section">
           Kontakt
         </h2>
-        <p className="ab-contact-text">Fotos für ein Spiel oder einen Anlass gesucht? Schreib mir Datum, Ort und worum es geht.</p>
+        <p className="ab-contact-text">Interesse an Spielerporträts oder einem Mannschaftsbild? Schreib mir.</p>
         <div className="ab-contact">
           {contact && (
             <a className="btn" href={`mailto:${contact}?subject=${encodeURIComponent("Anfrage Fotos")}`}>

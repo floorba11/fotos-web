@@ -159,6 +159,7 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/spieler` | `app/spieler/page.tsx` | „Athleten-Roster – Finde dich.": alle benannten, nicht ausgeblendeten Personen nach Nachname sortiert, Namenssuche |
 | `/spieler/[id]` | `app/spieler/[id]/page.tsx` | Profil mit Nachname als Wasserzeichen, Porträt, „N Action-Shots", ZIP, alle Fotos neueste zuerst; Filter nach Saison und Spiel (`PlayerGallery`); „Zusammen auf dem Foto mit …" (`?mit=<id>`, nur gemeinsame Fotos, `getPairPhotos`) |
 | `/best-of` | `app/best-of/page.tsx` | Alle Favoriten aus Spielalben nach Saison, neueste zuerst (`getHighlights`); verlinkt im Titelbild der Startseite („Best of ansehen →") |
+| `/ueber-mich` | `app/ueber-mich/page.tsx` | „Über mich", Angebot, Portfolio (die 8 neusten Favoriten aus Spielalben) und Kontakt (`CONTACT_EMAIL`, Instagram). Texte in `lib/about.ts` |
 | `/weitere` | `app/weitere/page.tsx` | „Off-Court – Abseits vom Spielfeld." Alben aus `weitere/` |
 | `/weitere/[id]` | re-export der Albumseite | damit der Tab aktiv bleibt; ohne Personen-Filter |
 | `/img/[id]/[size]` | Route Handler | `thumbnail`, `preview`, `original` (mit `?download=1` als Anhang). **Nur Fotos aus sichtbaren Alben**, sonst 404 |
@@ -175,13 +176,13 @@ Namenskonventionen im Spielordner, die die Website auswertet (`parseAlbumTitle`)
 | `/api/stats/view` | Route Handler | Browser meldet einen Albumaufruf (`ViewBeacon`, einmal pro Tab via `sessionStorage`) |
 | `/api/stats/athlet` | Route Handler | dasselbe für Athletenseiten |
 
-Navigation: **Spiele** · **Athleten** (früher „Spieler"; URL bleibt `/spieler`) · **Off-Court**. „Best of" bewusst nicht in der
+Navigation: **Spiele** · **Athleten** (früher „Spieler"; URL bleibt `/spieler`) · **Off-Court** · **Über mich** (auf dem Handy ausgeblendet, dort über den Link im Fuss). „Best of" bewusst nicht in der
 Navigation (auf dem Handy zu eng), sondern als Link im Titelbild.
 
 Grossansicht (`Gallery`): Original herunterladen, **Melden** (nur mit `CONTACT_EMAIL`: `mailto:` mit Foto-Link). `?foto=<id>` öffnet ein Foto direkt
 (`lib/photoLinks.ts`). **Fotos auswählen** → Auswahl-ZIP. **«Neu»** auf Match-Postern: Album nach dem letzten Besuch
 angelegt (`createdAt` aus Immich; `lib/lastVisit.ts`, nur `localStorage`/`sessionStorage`, kein Cookie).
-Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
+Fuss: Fairplay-Banner, Copyright, Link auf `/ueber-mich`, optional Kontaktzeile mit `CONTACT_EMAIL`.
 
 ### Bibliotheken (`src/lib`)
 
@@ -193,6 +194,7 @@ Fuss: Fairplay-Banner, Copyright, optional Kontaktzeile mit `CONTACT_EMAIL`.
 | `matchMetadata.ts` | Alter Weg für Resultate im Code (Schlüssel Album-UUID oder normalisierter Titel). Zurzeit leer; Resultate besser im Admin-Bereich eintragen (hat Vorrang) |
 | `admin.ts` | Einstellungen aus dem Admin-Bereich in `ADMIN_FILE` (Standard `/data/admin.json`, gleiches Volume wie die Statistik): pro Album `title`, `score`, `location`, `competition`, `home`, `extra`, `link`, `linkLabel`, `cover`, `hidden`; ausgeblendete Fotos; Startseite (`heroId`, `banner`, `bannerOn`). Speichert sofort und atomar; kaputte Datei wird beiseitegelegt. `sameOrigin` (Schutz gegen fremde Formulare) |
 | `albumInfo.ts` | `albumInfo(name, id, edit)`: Albumname + Änderungen aus dem Admin-Bereich → Titel, Badges, Resultat, Link. Überall verwenden, wo ein Spieltitel erscheint |
+| `about.ts` | Texte der Seite „Über mich" (Vorstellung, Angebote) |
 | `cards.ts` | Match-Poster-Daten für `AlbumBrowser` (Startseite, Off-Court) |
 | `adminRoutes.ts` | Helfer für die Formular-Routen: `adminForm` (prüft Herkunft), `backTo` (303 mit `?ok=`), `refresh` |
 | `portraits.ts` | Kaderporträts: Dateien `Vorname Nachname.jpg` im privaten Ordner `_Portraits` der Storage Box (Container: `/portraits`, `PORTRAITS_DIR`), dahinter der Startbestand `public/portraits` (von uh-regio-entlebuch.ch). Mehrere Namen: `Leandra Fischer = Leli Fischer.jpg`. Zuordnung über Namens-Token (Umlaute → ae/oe/ue, Reihenfolge egal, eindeutig, min. 2 Teile); Zuschnitt mit sharp |
